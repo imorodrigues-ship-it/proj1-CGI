@@ -343,6 +343,28 @@ function build_scene()
 // ---------------------------------------------------------------------------
 
 const WHEELS = ["front left", "front right", "center left", "center right", "back left", "back right"];
+
+const CONTROLS = [
+    ["w / s (hold)", "Drive forward / backward"],
+    ["a / d (hold)", "Steer left / right"],
+    ["x", "Straighten the wheels"],
+    ["q / e (hold)", "Arm turret"],
+    ["u / j (hold)", "Shoulder"],
+    ["i / k (hold)", "Elbow"],
+    ["o / l (hold)", "Wrist"],
+    ["f / h (hold)", "Mast pan"],
+    ["t / g (hold)", "Mast tilt"],
+    ["p", "Close (grab) / open (release) the gripper"],
+    ["0", "One view / four views"],
+    ["1 / 2 / 3 / 4", "Front / left / top / fourth view"],
+    ["7", "Next axonometric preset (isometric, dimetric, trimetric)"],
+    ["9", "All views: parallel / perspective"],
+    ["Arrow keys", "Fourth view: change θ and γ"],
+    ["r", "Reset the zoom and the projection parameters"],
+    ["Space", "Wireframe / solid / both"],
+    ["Mouse wheel", "Zoom"],
+];
+
 const GRIP_OPEN = 0.05;
 const GRIP_CLOSE = -0.035;
 
@@ -352,13 +374,34 @@ let wheel_roll = 0;
 let steer = 0;
 let bin_count = 0;
 let gripper_closed = false;
+let four_views = true;
 let curr_rock = null;
+let help;
+
+function setup_help()
+{
+    const style = document.createElement("style");
+    style.textContent =
+        "#help { position: fixed; top: 10px; left: 10px; z-index: 10; border-collapse: collapse;" +
+        "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
+        "pointer-events: none; user-select: none; }" +
+        "#help th, #help td { padding: 3px 10px; text-align: left; border-bottom: 1px solid #333; }" +
+        "#help code { background: #333; padding: 1px 5px; border-radius: 3px; }";
+    document.head.appendChild(style);
+
+    help = document.createElement("table");
+    help.id = "help";
+    help.innerHTML =
+        "<tr><th>Input</th><th>Effect</th></tr>" +
+        CONTROLS.map(([keys, effect]) => "<tr><td><code>" + keys + "</code></td><td>" + effect + "</td></tr>").join("");
+    document.body.appendChild(help);
+}
 
 function on_key(key)
 {
     switch (key) {
         case '0':
-            // one view / four views
+            four_views = !four_views;
             break;
         case '1':
             vecView = [0, 0, 0, 10, 1, 0];
@@ -388,54 +431,12 @@ function on_key(key)
     }
 }
 
-function on_wheel(dy)
+function on_wheel(dy) 
 {
     zoom = Math.max(1, Math.min(60, zoom * (1 + dy / 1000)));
 }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-const CONTROLS = [
-    ["w / s (hold)", "Drive forward / backward"],
-    ["a / d (hold)", "Steer left / right"],
-    ["x", "Straighten the wheels"],
-    ["q / e (hold)", "Arm turret"],
-    ["u / j (hold)", "Shoulder"],
-    ["i / k (hold)", "Elbow"],
-    ["o / l (hold)", "Wrist"],
-    ["f / h (hold)", "Mast pan"],
-    ["t / g (hold)", "Mast tilt"],
-    ["p", "Close (grab) / open (release) the gripper"],
-    ["0", "One view / four views"],
-    ["1 / 2 / 3 / 4", "Front / left / top / fourth view"],
-    ["7", "Next axonometric preset (isometric, dimetric, trimetric)"],
-    ["9", "All views: parallel / perspective"],
-    ["Arrow keys", "Fourth view: change θ and γ"],
-    ["r", "Reset the zoom and the projection parameters"],
-    ["Space", "Wireframe / solid / both"],
-    ["Mouse wheel", "Zoom"],
-];
-
-let help;
-
-function setup_help()
-{
-    const style = document.createElement("style");
-    style.textContent =
-        "#help { position: fixed; top: 10px; left: 10px; z-index: 10; border-collapse: collapse;" +
-        " background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
-        " pointer-events: none; user-select: none; }" +
-        "#help th, #help td { padding: 3px 10px; text-align: left; border-bottom: 1px solid #333; }" +
-        "#help code { background: #333; padding: 1px 5px; border-radius: 3px; }";
-    document.head.appendChild(style);
-
-    help = document.createElement("table");
-    help.id = "help";
-    help.innerHTML =
-        "<tr><th>Input</th><th>Effect</th></tr>" +
-        CONTROLS.map(([keys, effect]) => "<tr><td><code>" + keys + "</code></td><td>" + effect + "</td></tr>").join("");
-    document.body.appendChild(help);
-}
 
 function turn(joint, axis, plus, minus, dt, lo, hi, rate)
 {
@@ -481,6 +482,7 @@ function jaw_target()
     const half = curr_rock.transform.scale[2] / 2;
     return clamp(half - 0.035, GRIP_CLOSE, GRIP_OPEN);
 }
+
 function jaw_movements(jaw1, jaw2, dt)
 {
     const target = jaw_target();
