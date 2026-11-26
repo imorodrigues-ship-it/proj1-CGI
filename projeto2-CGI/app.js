@@ -62,8 +62,8 @@ const VIEWS = [
 
 //Matrix containing values for θ and γ according to specific projections
 const PRESETS = [
-    [45, 35.3],   //isometric
-    [45, 48.6],   //dimetric
+    [45,   35.3],   //isometric
+    [45,   48.6],   //dimetric
     [29.1, 50.6],   //trimetric
 ];
 
@@ -77,7 +77,7 @@ const GRIP_OPEN = 0.05;
 const GRIP_CLOSE = -0.035;
 
 //Instance variables defining: wheel roll angle, steering angle,
-//number of rocks in the rover's bin and current view/preset (axonometric-isometric preview)
+//number of rocks in the rover's bin and current view/projection (axonometric-isometric preview)
 let wheel_roll = 0;
 let steer = 0;
 let bin_count = 0;
@@ -638,7 +638,7 @@ function update(dt)
 
     if (held.has("ArrowLeft")) theta -= 60 * dt;
     if (held.has("ArrowRight")) theta += 60 * dt;
-    if (held.has("ArrowUp")) gamma = clamp(gamma + 60 * dt, 5, 89);
+    if (held.has("ArrowUp")) gamma = clamp(gamma + 60 * dt, 10, 89);
     if (held.has("ArrowDown")) gamma = clamp(gamma - 60 * dt, 10, 89);
 }
 
