@@ -1,5 +1,5 @@
 import { loadShadersFromURLS, buildProgramFromSources, setupWebGL } from "../../libs/utils.js";
-import { flatten, lookAt, ortho, vec3 } from "../../libs/MV.js";
+import { flatten, lookAt, ortho, perspective, vec3 } from "../../libs/MV.js";
 import { node, leaf, find, count_primitives, draw, system, world_pos, reparent } from "./scenegraph.js";
 
 import * as STACK from "../../libs/stack.js";
@@ -16,7 +16,7 @@ let gl;
 
 const PRIMITIVES = { cube: CUBE, sphere: SPHERE, cylinder: CYLINDER, pyramid: PYRAMID, torus: TORUS };
 
-//Constants defining colors used in project
+//Constants defining colors used in the scene
 const white = [0.93, 0.89, 0.84, 1];
 const black = [0.08, 0.08, 0.08, 1];
 const grey = [0.55, 0.5, 0.5, 1];
@@ -26,16 +26,79 @@ const brown = [0.6, 0.45, 0.35, 1];
 const soft_brown = [0.5, 0.36, 0.28, 1];
 const silver = [0.72, 0.74, 0.8, 5];
 
+//Constant defining all the wheel denominations
+const WHEELS = ["front left", "front right", "center left", "center right", "back left", "back right"];
+
+//Constant defining the control pannel shown in the screen
+const CONTROLS = [
+    ["w / s (hold)", "Drive forward / backward"],
+    ["a / d (hold)", "Steer left / right"],
+    ["x", "Straighten the wheels"],
+    ["q / e (hold)", "Arm turret"],
+    ["u / j (hold)", "Shoulder"],
+    ["i / k (hold)", "Elbow"],
+    ["o / l (hold)", "Wrist"],
+    ["f / h (hold)", "Mast pan"],
+    ["t / g (hold)", "Mast tilt"],
+    ["p", "Close (grab) / open (release) the gripper"],
+    ["0", "One view / four views"],
+    ["1 / 2 / 3 / 4", "Front / left / top / fourth view"],
+    ["7", "Next axonometric preset (isometric, dimetric, trimetric)"],
+    ["9", "All views: parallel / perspective"],
+    ["Arrow keys", "Fourth view: change θ and γ"],
+    ["r", "Reset the zoom and the projection parameters"],
+    ["Space", "Wireframe / solid / both"],
+    ["Mouse wheel", "Zoom"],
+];
+
+//Matrix containing values for x, y and z axis as well as screen width and height,
+//according to a specific view
+const VIEWS = [
+    [0,    0,   0, 10, 1,  0],  //front
+    [0,  -10,   0,  0, 1,  0],  //left
+    [0,    0,  10,  0, 0, -1],  //top
+    [0.5, 10, 8.5, 10, 1,  0],  //axonometric
+];
+
+//Matrix containing values for θ and γ according to specific projections
+const PRESETS = [
+    [45, 35.3],   //isometric
+    [45, 48.6],   //dimetric
+    [29.1, 50.6],   //trimetric
+];
+
 //Claw arm positions
 const ARM_X = 0.86;
 const ARM_Y = 0.55;
 const ARM_Z = -0.2;
 
-let vecView = [0.5, 10, 8.5, 10, 1, 0];
+//Positions of jaws when the claw is open and closed
+const GRIP_OPEN = 0.05;
+const GRIP_CLOSE = -0.035;
+
+//Instance variables defining: wheel roll angle, steering angle,
+//number of rocks in the rover's bin and current view/preset (axonometric-isometric preview)
+let wheel_roll = 0;
+let steer = 0;
+let bin_count = 0;
+let view = 3;
+let preset = 0;
+
+//Bariables defining theta and gamma angles for projections (setup as isometric)
+let theta = PRESETS[0][0];
+let gamma = PRESETS[0][1];
+
+//Instance variables defining boolean values: "is the claw closed?",
+//"are the four views toggled?", "are all perspectives toggled?" and 
+//"is the claw holding a rock?"
+let gripper_closed = false;
+let all_perspectives = false;
+let four_views = true;
+let curr_rock = null;
 
 let program;
 let scene;
-let zoom = 3;
+let zoom = 2.5;
 
 // ---------------------------------------------------------------------------
 // The scene. An example only, to show how a graph is built: a tile of
@@ -342,48 +405,12 @@ function build_scene()
 // the keyboard's repeat rate. Keys that act once go in on_key().
 // ---------------------------------------------------------------------------
 
-const WHEELS = ["front left", "front right", "center left", "center right", "back left", "back right"];
-const GRIP_OPEN = 0.05;
-const GRIP_CLOSE = -0.035;
 const held = new Set();
-
-const CONTROLS = [
-    ["w / s (hold)", "Drive forward / backward"],
-    ["a / d (hold)", "Steer left / right"],
-    ["x", "Straighten the wheels"],
-    ["q / e (hold)", "Arm turret"],
-    ["u / j (hold)", "Shoulder"],
-    ["i / k (hold)", "Elbow"],
-    ["o / l (hold)", "Wrist"],
-    ["f / h (hold)", "Mast pan"],
-    ["t / g (hold)", "Mast tilt"],
-    ["p", "Close (grab) / open (release) the gripper"],
-    ["0", "One view / four views"],
-    ["1 / 2 / 3 / 4", "Front / left / top / fourth view"],
-    ["7", "Next axonometric preset (isometric, dimetric, trimetric)"],
-    ["9", "All views: parallel / perspective"],
-    ["Arrow keys", "Fourth view: change θ and γ"],
-    ["r", "Reset the zoom and the projection parameters"],
-    ["Space", "Wireframe / solid / both"],
-    ["Mouse wheel", "Zoom"],
-];
-
-const VIEWS = [
-    [0,   0,  0,   10, 1,  0],
-    [0,  -10, 0,   0,  1,  0],
-    [0,   0,  10,  0,  0, -1],
-    [0.5, 10, 8.5, 10, 1,  0],
-];
-
-let wheel_roll = 0;
-let steer = 0;
-let bin_count = 0;
-let curr_view = 3;
-let gripper_closed = false;
-let four_views = true;
-let curr_rock = null;
 let help;
 
+/**
+ * 
+ */
 function setup_help()
 {
     const style = document.createElement("style");
@@ -403,6 +430,10 @@ function setup_help()
     document.body.appendChild(help);
 }
 
+/**
+ * Interpreter of single key click events.
+ * @param {*} key the pressed key
+ */
 function on_key(key)
 {
     switch (key) {
@@ -410,32 +441,59 @@ function on_key(key)
             four_views = !four_views;
             break;
         case '1': case '2': case '3': case '4':
-            curr_view = Number(key) - 1; 
+            view = Number(key) - 1; 
             four_views = false;
             break;
-        case ' ':       // wireframe / solid / both
+        case '7':
+            preset = (preset + 1 > 2) ? 0 : preset + 1;
+            [theta, gamma] = PRESETS[preset];
+            break;
+        case '9':
+            all_perspectives = !all_perspectives;
             break;
         case 'p':
             gripper_closed = !gripper_closed;
             if (gripper_closed && !curr_rock) grab();
             if (!gripper_closed && curr_rock) release();
             break;
-        case '?':
-            help.style.display = help.style.display === "none" ? "" : "none";
+        case 'r':
+            preset = 0;
+            [theta, gamma] = PRESETS[0];
             break;
         case 'x':
             steer = 0;
             break;
+        case '?':
+            help.style.display = help.style.display === "none" ? "" : "none";
+            break;
+        case ' ':       // wireframe / solid / both
+            break;
     }
 }
 
+/**
+ * 
+ * @param {*} dy 
+ */
 function on_wheel(dy) 
 {
     zoom = Math.max(1, Math.min(60, zoom * (1 + dy / 1000)));
 }
 
+//
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+/**
+ * 
+ * @param {*} joint 
+ * @param {*} axis 
+ * @param {*} plus 
+ * @param {*} minus 
+ * @param {*} dt 
+ * @param {*} lo 
+ * @param {*} hi 
+ * @param {*} rate 
+ */
 function turn(joint, axis, plus, minus, dt, lo, hi, rate)
 {
     if (lo === undefined) lo = -Infinity;
@@ -447,6 +505,11 @@ function turn(joint, axis, plus, minus, dt, lo, hi, rate)
     }
 }
 
+/**
+ * 
+ * @param {*} rover 
+ * @param {*} dt 
+ */
 function dir_movements(rover, dt)
 {
     const v = ((held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0)) * 1.5;
@@ -473,6 +536,10 @@ function dir_movements(rover, dt)
     rover.transform.rotation[1] += omega * dt * 180 / Math.PI;
 }
 
+/**
+ * 
+ * @returns 
+ */
 function jaw_target()
 {
     if (!gripper_closed) return GRIP_OPEN;
@@ -481,6 +548,12 @@ function jaw_target()
     return clamp(half - 0.035, GRIP_CLOSE, GRIP_OPEN);
 }
 
+/**
+ * 
+ * @param {*} jaw1 
+ * @param {*} jaw2 
+ * @param {*} dt 
+ */
 function jaw_movements(jaw1, jaw2, dt)
 {
     const target = jaw_target();
@@ -491,6 +564,9 @@ function jaw_movements(jaw1, jaw2, dt)
     jaw2.transform.translation[2] = -ag;
 }
 
+/**
+ * 
+ */
 function grab()
 {
     const tool = find(scene, "tool");
@@ -512,6 +588,9 @@ function grab()
     }
 }
 
+/**
+ * 
+ */
 function release()
 {
     const tool = find(scene, "tool");
@@ -531,6 +610,10 @@ function release()
     curr_rock = null;
 }
 
+/**
+ * Responsible for dealing with key holding events.
+ * @param {*} dt time interval 
+ */
 function update(dt)
 {
     const rover = find(scene, "rover");
@@ -552,11 +635,14 @@ function update(dt)
     const jaw1 = find(claw, "jaw 1");
     const jaw2 = find(claw, "jaw 2");
     jaw_movements(jaw1, jaw2, dt);
+
+    if (held.has("ArrowLeft")) theta -= 60 * dt;
+    if (held.has("ArrowRight")) theta += 60 * dt;
+    if (held.has("ArrowUp")) gamma = clamp(gamma + 60 * dt, 5, 89);
+    if (held.has("ArrowDown")) gamma = clamp(gamma - 60 * dt, 10, 89);
 }
 
 // ---------------------------------------------------------------------------
-
-let last_time;
 
 function resize()
 {
@@ -616,9 +702,13 @@ function draw_primitive(primitive, mv)
     PRIMITIVES[primitive.geometry].draw(gl, program, gl.TRIANGLES);
 }
 
+/**
+ * 
+ * @returns 
+ */
 function view_rects() {
     const w = canvas.width, h = canvas.height;
-    if (!four_views) return [[curr_view, [0, 0, w, h]]];
+    if (!four_views) return [[view, [0, 0, w, h]]];
     const hw = w / 2, hh = h / 2;
     return [
         [0, [0,  hh, hw, hh]],
@@ -628,6 +718,10 @@ function view_rects() {
     ];
 }
 
+//
+const rad = d => d * Math.PI / 180;
+
+let last_time;
 function animate(time)
 {
     window.requestAnimationFrame(animate);
@@ -642,8 +736,11 @@ function animate(time)
     const pos = find(scene, "rover").transform.translation;
     gl.useProgram(program);
 
-    for (const [i , [x, y, w, h]] of view_rects()) {
+    const dist = 15;
+    VIEWS[3] = [0.5, dist * Math.sin(rad(theta)) * Math.cos(rad(gamma)), 
+        0.5 + dist * Math.sin(rad(gamma)), dist * Math.cos(rad(theta)) * Math.cos(rad(gamma)), 1, 0];
 
+    for (const [i , [x, y, w, h]] of view_rects()) {
         const v = VIEWS[i];
         gl.viewport(x, y, w, h);
 
