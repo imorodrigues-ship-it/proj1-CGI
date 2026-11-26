@@ -31,6 +31,8 @@ const ARM_X = 0.86;
 const ARM_Y = 0.55;
 const ARM_Z = -0.2;
 
+let vecView = [0.5, 10, 8.5, 10, 1, 0];
+
 let program;
 let scene;
 let zoom = 3;
@@ -47,7 +49,8 @@ let zoom = 3;
  * @param {*} size the size of each tile
  * @returns the node containing all tiles
  */
-function tiles(count, size) {
+function tiles(count, size)
+{
     const tiles = [];
     const start = -(count * size) / 2 + size / 2;
     for (let i = 0; i < count; i++) {
@@ -70,7 +73,8 @@ const rand = (lo, hi) => lo + Math.random() * (hi - lo);
  * @param {*} count the number of rocks
  * @returns a node containing all rocks in the program
  */
-function rocks(count) {
+function rocks(count)
+{
     const rocks = [];
     for (let i = 0; i < count; i++) {
         let x, z;
@@ -99,7 +103,8 @@ function rocks(count) {
  * @param {*} th thickness
  * @returns a node containing both bots
  */
-function dots(name, color, x, y, z, d, th) {
+function dots(name, color, x, y, z, d, th)
+{
     return node(name, {}, [
         leaf("left", "cylinder", color, { t: [x, y, -z], r: [0, 0, 90], s: [d, th, d] }),
         leaf("right", "cylinder", color, { t: [x, y, z], r: [0, 0, 90], s: [d, th, d] }),
@@ -115,7 +120,8 @@ function dots(name, color, x, y, z, d, th) {
  * @param {*} th thickness
  * @returns a node containing both rockers
  */
-function rockers(name, y, z, len, th) {
+function rockers(name, y, z, len, th)
+{
     return node(name, {}, [
         leaf("left", "cube", grey, { t: [0, y, z], s: [len, th, th] }),
         leaf("right", "cube", grey, { t: [0, y, -z], s: [len, th, th] }),
@@ -129,7 +135,8 @@ function rockers(name, y, z, len, th) {
  * @param {*} z position
  * @returns a node with the components of the wheel
  */
-function wheel(name, z) {
+function wheel(name, z)
+{
     return node(name, { t: [0, 0.25, z] }, [
         node(name + " steer", { r: [90, 0, 0] }, [
             node(name + " spin", {}, [
@@ -148,7 +155,8 @@ function wheel(name, z) {
  * @param {*} x position
  * @returns a node with the wheels
  */
-function wheel_pair(name, x) {
+function wheel_pair(name, x)
+{
     return node(name, { t: [x, 0, 0] }, [
         wheel(name + " left", 0.7),
         wheel(name + " right", -0.7),
@@ -166,7 +174,8 @@ function wheel_pair(name, x) {
  * @param {*} d depth
  * @returns a node with the bin
  */
-function bin(name, x, y, z, w, h, d) {
+function bin(name, x, y, z, w, h, d)
+{
     const th = 0.03;
     return node(name, { t: [x, y, z] }, [
         leaf(name + "floor", "cube", black, { t: [0, th / 2, 0], s: [w, th, d] }),
@@ -186,7 +195,8 @@ function bin(name, x, y, z, w, h, d) {
  * @param {*} h height
  * @returns a node with the camera
  */
-function mast(name, x, z, h) {
+function mast(name, x, z, h)
+{
     return node(name, { t: [x, 0.6, z] }, [
         leaf("base", "sphere", grey, { s: [0.1, 0.1, 0.1] }),
         leaf("pole", "cylinder", white, { t: [0, h / 2, 0], s: [0.04, h, 0.04] }),
@@ -211,7 +221,8 @@ function mast(name, x, z, h) {
  * @param {*} tilt angle of the pannel
  * @returns a node the solar pannel
  */
-function solar_panel(name, x, y, z, w, h, d, cols, rows, tilt) {
+function solar_panel(name, x, y, z, w, h, d, cols, rows, tilt)
+{
     const line = 0.012;
     const lift = 0.01;
     const parts = [leaf("cells", "cube", blue, { s: [w, h, d] })];
@@ -239,7 +250,8 @@ function solar_panel(name, x, y, z, w, h, d, cols, rows, tilt) {
  * @param {*} d depth
  * @returns a node with both supports
  */
-function supports(name, x, y, z, w, d) {
+function supports(name, x, y, z, w, d)
+{
     const supports = [];
     supports.push(leaf("support L", "cylinder", grey, { t: [w * 0.35, -0.06, d / 4], s: [0.04, 0.40, 0.04] }));
     supports.push(leaf("support R", "cylinder", grey, { t: [w * 0.35, -0.06, - d / 4], s: [0.04, 0.40, 0.04] }));
@@ -251,7 +263,8 @@ function supports(name, x, y, z, w, d) {
  * Includes "tool" node, representing the center of the claw for grabbing and releasing rocks.
  * @returns a node with the claw structure (base and jaws)
  */
-function claw() {
+function claw()
+{
     return node("claw", { t: [0, 0.45, 0] }, [
         leaf("hand", "cube", black, { t: [0, 0.05, 0], s: [0.1, 0.05, 0.3] }),
         node("tool", { t: [0, 0.2, 0] }),
@@ -268,7 +281,8 @@ function claw() {
  * Generates the rover forearm.
  * @returns a node with the arm structure (joint, forearm and claw)
  */
-function lower_arm() {
+function lower_arm()
+{
     return node("elbow", { t: [0, 0.65, 0], r: [0, 0, -145] }, [
         leaf("elbow joint", "sphere", grey, { s: [0.08, 0.08, 0.08] }),
         leaf("forearm", "cube", white, { t: [0, 0.250, 0], s: [0.05, 0.45, 0.05] }),
@@ -283,7 +297,8 @@ function lower_arm() {
  * @param {*} z position
  * @returns a node with the arm structure (joint and rest)
  */
-function arm(x, y, z) {
+function arm(x, y, z)
+{
     return node("arm", { t: [x, y, z] }, [
         leaf("arm joint", "sphere", grey, { s: [0.08, 0.08, 0.08] }),
         node("shoulder", { t: [0, 0, 0], r: [0, 0, -25] }, [
@@ -297,7 +312,8 @@ function arm(x, y, z) {
  * Build the complete scene (rover, ground and rocks).
  * @returns a node containing all components of the scene
  */
-function build_scene() {
+function build_scene()
+{
     return node("root", {}, [
         tiles(40, 2),
         rocks(8),
@@ -338,9 +354,23 @@ let bin_count = 0;
 let gripper_closed = false;
 let curr_rock = null;
 
-function on_key(key) {
+function on_key(key)
+{
     switch (key) {
-        case '0':       // one view / four views
+        case '0':
+            // one view / four views
+            break;
+        case '1':
+            vecView = [0, 0, 0, 10, 1, 0];
+            break;
+        case '2':
+            vecView = [0, -10, 0, 0, 1, 0];
+            break;
+        case '3':
+            vecView = [0, 0, 10, 0, 0, -1];
+            break;
+        case '4':
+            vecView = [0.5, 10, 8.5, 10, 1, 0];
             break;
         case ' ':       // wireframe / solid / both
             break;
@@ -349,19 +379,66 @@ function on_key(key) {
             if (gripper_closed && !curr_rock) grab();
             if (!gripper_closed && curr_rock) release();
             break;
+        case '?':
+            help.style.display = help.style.display === "none" ? "" : "none";
+            break;
         case 'x':
             steer = 0;
             break;
     }
 }
 
-function on_wheel(dy) {
+function on_wheel(dy)
+{
     zoom = Math.max(1, Math.min(60, zoom * (1 + dy / 1000)));
 }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-function turn(joint, axis, plus, minus, dt, lo, hi, rate) {
+const CONTROLS = [
+    ["w / s (hold)", "Drive forward / backward"],
+    ["a / d (hold)", "Steer left / right"],
+    ["x", "Straighten the wheels"],
+    ["q / e (hold)", "Arm turret"],
+    ["u / j (hold)", "Shoulder"],
+    ["i / k (hold)", "Elbow"],
+    ["o / l (hold)", "Wrist"],
+    ["f / h (hold)", "Mast pan"],
+    ["t / g (hold)", "Mast tilt"],
+    ["p", "Close (grab) / open (release) the gripper"],
+    ["0", "One view / four views"],
+    ["1 / 2 / 3 / 4", "Front / left / top / fourth view"],
+    ["7", "Next axonometric preset (isometric, dimetric, trimetric)"],
+    ["9", "All views: parallel / perspective"],
+    ["Arrow keys", "Fourth view: change θ and γ"],
+    ["r", "Reset the zoom and the projection parameters"],
+    ["Space", "Wireframe / solid / both"],
+    ["Mouse wheel", "Zoom"],
+];
+
+let help;
+
+function setup_help()
+{
+    const style = document.createElement("style");
+    style.textContent =
+        "#help { position: fixed; top: 10px; left: 10px; z-index: 10; border-collapse: collapse;" +
+        " background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
+        " pointer-events: none; user-select: none; }" +
+        "#help th, #help td { padding: 3px 10px; text-align: left; border-bottom: 1px solid #333; }" +
+        "#help code { background: #333; padding: 1px 5px; border-radius: 3px; }";
+    document.head.appendChild(style);
+
+    help = document.createElement("table");
+    help.id = "help";
+    help.innerHTML =
+        "<tr><th>Input</th><th>Effect</th></tr>" +
+        CONTROLS.map(([keys, effect]) => "<tr><td><code>" + keys + "</code></td><td>" + effect + "</td></tr>").join("");
+    document.body.appendChild(help);
+}
+
+function turn(joint, axis, plus, minus, dt, lo, hi, rate)
+{
     if (lo === undefined) lo = -Infinity;
     if (hi === undefined) hi = Infinity;
     if (rate === undefined) rate = 45;
@@ -371,7 +448,8 @@ function turn(joint, axis, plus, minus, dt, lo, hi, rate) {
     }
 }
 
-function dir_movements(rover, dt) {
+function dir_movements(rover, dt)
+{
     const v = ((held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0)) * 1.5;
     const steer_dir = ((held.has('a') ? 1 : 0) - (held.has('d') ? 1 : 0));
 
@@ -388,7 +466,7 @@ function dir_movements(rover, dt) {
         find(rover, name + " steer").transform.rotation[1] = -steer;
     }
 
-    const yaw = rover.transform.rotation[1]* Math.PI / 180;
+    const yaw = rover.transform.rotation[1] * Math.PI / 180;
     rover.transform.translation[0] += Math.cos(yaw) * v * dt;
     rover.transform.translation[2] -= Math.sin(yaw) * v * dt;
 
@@ -396,8 +474,16 @@ function dir_movements(rover, dt) {
     rover.transform.rotation[1] += omega * dt * 180 / Math.PI;
 }
 
-function jaw_movements(jaw1, jaw2, dt) {
-    const target = gripper_closed ? GRIP_CLOSE : GRIP_OPEN;
+function jaw_target()
+{
+    if (!gripper_closed) return GRIP_OPEN;
+    if (!curr_rock) return GRIP_CLOSE;
+    const half = curr_rock.transform.scale[2] / 2;
+    return clamp(half - 0.035, GRIP_CLOSE, GRIP_OPEN);
+}
+function jaw_movements(jaw1, jaw2, dt)
+{
+    const target = jaw_target();
     const cur = jaw1.transform.translation[2];
     const step = 0.1 * dt;
     const ag = cur < target ? Math.min(target, cur + step) : Math.max(target, cur - step);
@@ -405,7 +491,8 @@ function jaw_movements(jaw1, jaw2, dt) {
     jaw2.transform.translation[2] = -ag;
 }
 
-function grab() {
+function grab()
+{
     const tool = find(scene, "tool");
     const tp = world_pos(tool);
 
@@ -420,12 +507,13 @@ function grab() {
     }
     if (closest_rock) {
         reparent(closest_rock, tool);
-        closest_rock.transform.translation = [0,0,0];
+        closest_rock.transform.translation = [0, 0, 0];
         curr_rock = closest_rock;
     }
 }
 
-function release() {
+function release()
+{
     const tool = find(scene, "tool");
     const bin = find(scene, "bin");
     const tp = world_pos(tool);
@@ -443,7 +531,8 @@ function release() {
     curr_rock = null;
 }
 
-function update(dt) {
+function update(dt)
+{
     const rover = find(scene, "rover");
     dir_movements(rover, dt);
 
@@ -469,12 +558,14 @@ function update(dt) {
 
 let last_time;
 
-function resize() {
+function resize()
+{
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
 }
 
-function setup_input() {
+function setup_input()
+{
     const key_of = event => event.key.length == 1 ? event.key.toLowerCase() : event.key;
     window.addEventListener("keydown", (event) =>
     {
@@ -490,7 +581,8 @@ function setup_input() {
     });
 }
 
-function setup(shaders) {
+function setup(shaders)
+{
     canvas = document.getElementById("gl-canvas");
     gl = setupWebGL(canvas);
 
@@ -507,7 +599,9 @@ function setup(shaders) {
 
     resize();
     window.addEventListener("resize", resize);
+
     setup_input();
+    setup_help();
 
     gl.clearColor(0.1, 0.1, 0.12, 1.0);
     gl.enable(gl.DEPTH_TEST);
@@ -515,13 +609,15 @@ function setup(shaders) {
     window.requestAnimationFrame(animate);
 }
 
-function draw_primitive(primitive, mv) {
+function draw_primitive(primitive, mv)
+{
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_model_view"), false, flatten(mv));
     gl.uniform4fv(gl.getUniformLocation(program, "u_color"), primitive.colour);
     PRIMITIVES[primitive.geometry].draw(gl, program, gl.TRIANGLES);
 }
 
-function animate(time) {
+function animate(time)
+{
     window.requestAnimationFrame(animate);
 
     const dt = last_time === undefined ? 0 : (time - last_time) / 1000;
@@ -532,7 +628,13 @@ function animate(time) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     const aspect = canvas.width / canvas.height;
-    const V = lookAt(vec3(10, 8, 10), vec3(0, 0, 0), vec3(0, 1, 0));
+
+    const pos = find(scene, "rover").transform.translation;
+    const target = vec3(pos[0], vecView[0], pos[2]);                       // 0.5 = altura aproximada do corpo
+    const eye = vec3(pos[0] + vecView[1], vecView[2], pos[2] + vecView[3]);                // mesmo desvio que tinhas: (10, 8, 10)
+    const V = lookAt(eye, target, vec3(0, vecView[4], vecView[5]));
+
+
     const P = ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 40);
 
     gl.useProgram(program);

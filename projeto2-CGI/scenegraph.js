@@ -1,4 +1,4 @@
-import { mult, translate, rotateX, rotateY, rotateZ, scalem, inverse } from "../../libs/MV.js";
+import { mult, translate, rotateX, rotateY, rotateZ, scalem, inverse, vec4 } from "../../libs/MV.js";
 import * as STACK from "../../libs/stack.js";
 
 /**
@@ -19,7 +19,8 @@ import * as STACK from "../../libs/stack.js";
  *  - moving a node under a new parent.
  */
 
-export function node(name, { t = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}, children = []) {
+export function node(name, { t = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}, children = [])
+{
     const n = {
         name: name,
         transform: { scale: s, rotation: r, translation: t },
@@ -30,7 +31,8 @@ export function node(name, { t = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {},
     return n;
 }
 
-export function leaf(name, geometry, colour, trs = {}) {
+export function leaf(name, geometry, colour, trs = {})
+{
     const n = node(name, trs);
     n.primitive = { geometry: geometry, colour: colour };
     return n;
@@ -40,7 +42,8 @@ export function leaf(name, geometry, colour, trs = {}) {
 * Returns a matrix capable of converting system coordinates into
 * world coordinates, given a node of that system.
 */
-export function world(n) {
+export function world(n)
+{
     let m = transform(n);
     for (let p = n.parent; p; p = p.parent) {
         m = mult(transform(p), m);
@@ -52,19 +55,22 @@ export function world(n) {
 * Converts a point in world coordinates into a given node's
 * system coordinates.
 */
-export function system(n, p) {
+export function system(n, p)
+{
     const q = mult(inverse(world(n)), vec4(p[0], p[1], p[2], 1));
     return [q[0], q[1], q[2]];
 }
 
 //Returns the world coordinates of a node
-export function world_pos(n) {
+export function world_pos(n)
+{
     const m = world(n);
     return [m[0][3], m[1][3], m[2][3]];
 }
 
 //Given two nodes, changes parent of first to the second
-export function reparent(n, m) {
+export function reparent(n, m)
+{
     if (n.parent) {
         const i = n.parent.children.indexOf(n);
         if (i >= 0) n.parent.children.splice(i, 1);
@@ -74,12 +80,14 @@ export function reparent(n, m) {
 }
 
 // The node's own transformation, from its coordinate system to its parent's
-export function transform(n) {
+export function transform(n)
+{
     const { scale: s, rotation: r, translation: t } = n.transform;
     return mult(translate(t), mult(rotateZ(r[2]), mult(rotateY(r[1]), mult(rotateX(r[0]), scalem(s)))));
 }
 
-export function find(root, name) {
+export function find(root, name)
+{
     if (root.name == name) return root;
     for (const c of root.children) {
         const found = find(c, name);
@@ -88,7 +96,8 @@ export function find(root, name) {
     return null;
 }
 
-export function count_primitives(n) {
+export function count_primitives(n)
+{
     return (n.primitive ? 1 : 0) + n.children.reduce((sum, c) => sum + count_primitives(c), 0);
 }
 
@@ -105,12 +114,14 @@ export function count_primitives(n) {
  * The current matrix is therefore left changed when draw() returns; push
  * and pop around the call if you still need it.
  */
-export function draw(n, draw_primitive) {
+export function draw(n, draw_primitive)
+{
     STACK.multMatrix(transform(n));
     if (n.primitive)
         draw_primitive(n.primitive, STACK.modelView());
     const last = n.children.length - 1;
-    n.children.forEach((c, i) => {
+    n.children.forEach((c, i) =>
+    {
         if (i < last) {
             STACK.pushMatrix();
             draw(c, draw_primitive);
