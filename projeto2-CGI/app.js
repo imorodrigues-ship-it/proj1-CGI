@@ -368,9 +368,17 @@ const CONTROLS = [
     ["Mouse wheel", "Zoom"],
 ];
 
+const VIEWS = [
+    [0,   0,  0,   10, 1,  0],
+    [0,  -10, 0,   0,  1,  0],
+    [0,   0,  10,  0,  0, -1],
+    [0.5, 10, 8.5, 10, 1,  0],
+];
+
 let wheel_roll = 0;
 let steer = 0;
 let bin_count = 0;
+let curr_view = 3;
 let gripper_closed = false;
 let four_views = true;
 let curr_rock = null;
@@ -380,7 +388,7 @@ function setup_help()
 {
     const style = document.createElement("style");
     style.textContent =
-        "#help { position: fixed; top: 10px; left: 10px; z-index: 10; border-collapse: collapse;" +
+        "#help { position: fixed; bottom: 10px; right: 10px; z-index: 10; border-collapse: collapse;" +
         "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
         "pointer-events: none; user-select: none; }" +
         "#help th, #help td { padding: 3px 10px; text-align: left; border-bottom: 1px solid #333; }" +
@@ -401,17 +409,9 @@ function on_key(key)
         case '0':
             four_views = !four_views;
             break;
-        case '1':
-            vecView = [0, 0, 0, 10, 1, 0];
-            break;
-        case '2':
-            vecView = [0, -10, 0, 0, 1, 0];
-            break;
-        case '3':
-            vecView = [0, 0, 10, 0, 0, -1];
-            break;
-        case '4':
-            vecView = [0.5, 10, 8.5, 10, 1, 0];
+        case '1': case '2': case '3': case '4':
+            curr_view = Number(key) - 1; 
+            four_views = false;
             break;
         case ' ':       // wireframe / solid / both
             break;
@@ -616,6 +616,18 @@ function draw_primitive(primitive, mv)
     PRIMITIVES[primitive.geometry].draw(gl, program, gl.TRIANGLES);
 }
 
+function view_rects() {
+    const w = canvas.width, h = canvas.height;
+    if (!four_views) return [[curr_view, [0, 0, w, h]]];
+    const hw = w / 2, hh = h / 2;
+    return [
+        [0, [0,  hh, hw, hh]],
+        [1, [hw, hh, hw, hh]],
+        [2, [0,  0,  hw, hh]],
+        [3, [hw, 0,  hw, hh]],
+    ];
+}
+
 function animate(time)
 {
     window.requestAnimationFrame(animate);
@@ -627,22 +639,25 @@ function animate(time)
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    const aspect = canvas.width / canvas.height;
-
     const pos = find(scene, "rover").transform.translation;
-    const target = vec3(pos[0], vecView[0], pos[2]);
-    const eye = vec3(pos[0] + vecView[1], vecView[2], pos[2] + vecView[3]);
-    const V = lookAt(eye, target, vec3(0, vecView[4], vecView[5]));
-
-
-    const P = ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 40);
-
     gl.useProgram(program);
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_projection"), false, flatten(P));
 
-    STACK.loadMatrix(V);
-    draw(scene, draw_primitive);
+    for (const [i , [x, y, w, h]] of view_rects()) {
 
+        const v = VIEWS[i];
+        gl.viewport(x, y, w, h);
+
+        const aspect = w / h;
+        const target = vec3(pos[0], v[0], pos[2]);
+        const eye = vec3(pos[0] + v[1], v[2], pos[2] + v[3]);
+        const V = lookAt(eye, target, vec3(0, v[4], v[5]));
+        const P = ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 100);
+
+        gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_projection"), false, flatten(P));
+
+        STACK.loadMatrix(V);
+        draw(scene, draw_primitive);
+    }
     gl.useProgram(null);
 }
 
