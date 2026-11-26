@@ -343,6 +343,9 @@ function build_scene()
 // ---------------------------------------------------------------------------
 
 const WHEELS = ["front left", "front right", "center left", "center right", "back left", "back right"];
+const GRIP_OPEN = 0.05;
+const GRIP_CLOSE = -0.035;
+const held = new Set();
 
 const CONTROLS = [
     ["w / s (hold)", "Drive forward / backward"],
@@ -364,11 +367,6 @@ const CONTROLS = [
     ["Space", "Wireframe / solid / both"],
     ["Mouse wheel", "Zoom"],
 ];
-
-const GRIP_OPEN = 0.05;
-const GRIP_CLOSE = -0.035;
-
-const held = new Set();
 
 let wheel_roll = 0;
 let steer = 0;
@@ -632,8 +630,8 @@ function animate(time)
     const aspect = canvas.width / canvas.height;
 
     const pos = find(scene, "rover").transform.translation;
-    const target = vec3(pos[0], vecView[0], pos[2]);                       // 0.5 = altura aproximada do corpo
-    const eye = vec3(pos[0] + vecView[1], vecView[2], pos[2] + vecView[3]);                // mesmo desvio que tinhas: (10, 8, 10)
+    const target = vec3(pos[0], vecView[0], pos[2]);
+    const eye = vec3(pos[0] + vecView[1], vecView[2], pos[2] + vecView[3]);
     const V = lookAt(eye, target, vec3(0, vecView[4], vecView[5]));
 
 
