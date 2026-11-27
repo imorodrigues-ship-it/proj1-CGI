@@ -54,16 +54,16 @@ const CONTROLS = [
 //Matrix containing values for x, y and z axis as well as screen width and height,
 //according to a specific view
 const VIEWS = [
-    [0,    0,   0, 10, 1,  0],  //front
-    [0,  -10,   0,  0, 1,  0],  //left
-    [0,    0,  10,  0, 0, -1],  //top
-    [0.5, 10, 8.5, 10, 1,  0],  //axonometric
+    [0, 0, 0, 10, 1, 0],  //front
+    [0, -10, 0, 0, 1, 0],  //left
+    [0, 0, 10, 0, 0, -1],  //top
+    [0.5, 10, 8.5, 10, 1, 0],  //axonometric
 ];
 
 //Matrix containing values for θ and γ according to specific projections
 const PRESETS = [
-    [45,   35.3],   //isometric
-    [45,   48.6],   //dimetric
+    [45, 35.3],   //isometric
+    [45, 48.6],   //dimetric
     [29.1, 50.6],   //trimetric
 ];
 
@@ -407,6 +407,7 @@ function build_scene()
 
 const held = new Set();
 let help;
+let mode = 0;
 
 /**
  * 
@@ -441,7 +442,7 @@ function on_key(key)
             four_views = !four_views;
             break;
         case '1': case '2': case '3': case '4':
-            view = Number(key) - 1; 
+            view = Number(key) - 1;
             four_views = false;
             break;
         case '7':
@@ -467,6 +468,7 @@ function on_key(key)
             help.style.display = help.style.display === "none" ? "" : "none";
             break;
         case ' ':       // wireframe / solid / both
+            mode = (mode + 1) % 3;
             break;
     }
 }
@@ -671,6 +673,8 @@ function setup(shaders)
 {
     canvas = document.getElementById("gl-canvas");
     gl = setupWebGL(canvas);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1, 1);
 
     program = buildProgramFromSources(gl, shaders["flat.vert"], shaders["flat.frag"]);
 
@@ -698,23 +702,33 @@ function setup(shaders)
 function draw_primitive(primitive, mv)
 {
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_model_view"), false, flatten(mv));
-    gl.uniform4fv(gl.getUniformLocation(program, "u_color"), primitive.colour);
-    PRIMITIVES[primitive.geometry].draw(gl, program, gl.TRIANGLES);
+    const colour = gl.getUniformLocation(program, "u_color");
+    const shape = PRIMITIVES[primitive.geometry];
+
+    if (mode !== 1) {                   // sólido ou ambos
+        gl.uniform4fv(colour, primitive.colour);
+        shape.draw(gl, program, gl.TRIANGLES);
+    }
+    if (mode !== 0) {
+        gl.uniform4fv(colour, mode === 2 ? black : primitive.colour);
+        shape.draw(gl, program, gl.LINES);
+    }
 }
 
 /**
  * 
  * @returns 
  */
-function view_rects() {
+function view_rects()
+{
     const w = canvas.width, h = canvas.height;
     if (!four_views) return [[view, [0, 0, w, h]]];
     const hw = w / 2, hh = h / 2;
     return [
-        [0, [0,  hh, hw, hh]],
+        [0, [0, hh, hw, hh]],
         [1, [hw, hh, hw, hh]],
-        [2, [0,  0,  hw, hh]],
-        [3, [hw, 0,  hw, hh]],
+        [2, [0, 0, hw, hh]],
+        [3, [hw, 0, hw, hh]],
     ];
 }
 
@@ -737,10 +751,10 @@ function animate(time)
     gl.useProgram(program);
 
     const dist = 15;
-    VIEWS[3] = [0.5, dist * Math.sin(rad(theta)) * Math.cos(rad(gamma)), 
+    VIEWS[3] = [0.5, dist * Math.sin(rad(theta)) * Math.cos(rad(gamma)),
         0.5 + dist * Math.sin(rad(gamma)), dist * Math.cos(rad(theta)) * Math.cos(rad(gamma)), 1, 0];
 
-    for (const [i , [x, y, w, h]] of view_rects()) {
+    for (const [i, [x, y, w, h]] of view_rects()) {
         const v = VIEWS[i];
         gl.viewport(x, y, w, h);
 
