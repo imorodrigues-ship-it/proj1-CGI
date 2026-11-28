@@ -19,12 +19,13 @@ const PRIMITIVES = { cube: CUBE, sphere: SPHERE, cylinder: CYLINDER, pyramid: PY
 //Constants defining colors used in the scene
 const white = [0.93, 0.89, 0.84, 1];
 const black = [0.08, 0.08, 0.08, 1];
+const light_black = [0.2, 0.2, 0.2, 1];
 const grey = [0.55, 0.5, 0.5, 1];
 const blue = [0.1, 0.1, 0.3, 1];
 const yellow = [0.85, 0.55, 0.15, 1];
 const brown = [0.6, 0.45, 0.35, 1];
 const soft_brown = [0.5, 0.36, 0.28, 1];
-const silver = [0.72, 0.74, 0.8, 5];
+const silver = [0.72, 0.74, 0.8, 1];
 
 //Constant defining all the wheel denominations
 const WHEELS = ["front left", "front right", "center left", "center right", "back left", "back right"];
@@ -77,12 +78,14 @@ const GRIP_OPEN = 0.05;
 const GRIP_CLOSE = -0.035;
 
 //Instance variables defining: wheel roll angle, steering angle,
-//number of rocks in the rover's bin and current view/projection (axonometric-isometric preview)
+//number of rocks in the rover's bin and current view/projection (axonometric-isometric preview),
+//and mode (full, wireframe of both)
 let wheel_roll = 0;
 let steer = 0;
 let bin_count = 0;
 let view = 3;
 let preset = 0;
+let mode = 0;
 
 //Bariables defining theta and gamma angles for projections (setup as isometric)
 let theta = PRESETS[0][0];
@@ -108,8 +111,8 @@ let zoom = 2.5;
 
 /**
  * Builds the checkered tile ground
- * @param {*} count the number of tiles
- * @param {*} size the size of each tile
+ * @param count the number of tiles
+ * @param size the size of each tile
  * @returns the node containing all tiles
  */
 function tiles(count, size)
@@ -133,7 +136,7 @@ const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
 /**
  * Generates a 'count' number of rocks scattered throughout the ground with various sizes
- * @param {*} count the number of rocks
+ * @param count the number of rocks
  * @returns a node containing all rocks in the program
  */
 function rocks(count)
@@ -157,13 +160,13 @@ function rocks(count)
 
 /**
  * Generates two opposite dots (used for camera and light dots of rover).
- * @param {*} name given name
- * @param {*} color given color
- * @param {*} x position
- * @param {*} y position
- * @param {*} z position
- * @param {*} d depth
- * @param {*} th thickness
+ * @param name given name
+ * @param color given color
+ * @param x position
+ * @param y position
+ * @param z position
+ * @param d depth
+ * @param th thickness
  * @returns a node containing both bots
  */
 function dots(name, color, x, y, z, d, th)
@@ -176,11 +179,11 @@ function dots(name, color, x, y, z, d, th)
 
 /**
  * Generates two opposite rockers where the wheels are fixated on.
- * @param {*} name given name
- * @param {*} y position
- * @param {*} z position
- * @param {*} len length
- * @param {*} th thickness
+ * @param name given name
+ * @param y position
+ * @param z position
+ * @param len length
+ * @param th thickness
  * @returns a node containing both rockers
  */
 function rockers(name, y, z, len, th)
@@ -194,8 +197,8 @@ function rockers(name, y, z, len, th)
 /**
  * Generates a wheel composed of tire, rim and two spokes.
  * The wheel has turning and spinning properties for commands.
- * @param {*} name given name 
- * @param {*} z position
+ * @param name given name 
+ * @param z position
  * @returns a node with the components of the wheel
  */
 function wheel(name, z)
@@ -214,8 +217,8 @@ function wheel(name, z)
 
 /**
  * Generates a pair of opposite wheels, used to avoid code repetition in build_scene.
- * @param {*} name given name
- * @param {*} x position
+ * @param name given name
+ * @param x position
  * @returns a node with the wheels
  */
 function wheel_pair(name, x)
@@ -228,34 +231,34 @@ function wheel_pair(name, x)
 
 /**
  * Generates the empty trash bin of the rover, composed of four walls and a base.
- * @param {*} name given name
- * @param {*} x position
- * @param {*} y position
- * @param {*} z position
- * @param {*} w width
- * @param {*} h height
- * @param {*} d depth
+ * @param name given name
+ * @param x position
+ * @param y position
+ * @param z position
+ * @param w width
+ * @param h height
+ * @param d depth
  * @returns a node with the bin
  */
 function bin(name, x, y, z, w, h, d)
 {
     const th = 0.03;
     return node(name, { t: [x, y, z] }, [
-        leaf(name + "floor", "cube", black, { t: [0, th / 2, 0], s: [w, th, d] }),
+        leaf(name + "floor", "cube", yellow, { t: [0, th / 2, 0], s: [w - 2 * th, th, d - 2 * th] }),
         leaf(name + "front", "cube", yellow, { t: [0, h / 2, d / 2 - th / 2], s: [w, h, th] }),
-        leaf(name + "back", "cube", grey, { t: [0, h / 2, -d / 2 + th / 2], s: [w, h, th] }),
-        leaf(name + "left", "cube", blue, { t: [-w / 2 + th / 2, h / 2, 0], s: [th, h, d - 2 * th] }),
-        leaf(name + "right", "cube", brown, { t: [w / 2 - th / 2, h / 2, 0], s: [th, h, d - 2 * th] })
+        leaf(name + "back", "cube", yellow, { t: [0, h / 2, -d / 2 + th / 2], s: [w, h, th] }),
+        leaf(name + "left", "cube", yellow, { t: [-w / 2 + th / 2, h / 2, 0], s: [th, h, d - 2 * th] }),
+        leaf(name + "right", "cube", yellow, { t: [w / 2 - th / 2, h / 2, 0], s: [th, h, d - 2 * th] })
     ]);
 }
 
 /**
  * Generates a mast composed of base, pole and camera.
  * The camera itself has the two intended dots.
- * @param {*} name given name
- * @param {*} x position
- * @param {*} z position
- * @param {*} h height
+ * @param name given name
+ * @param x position
+ * @param z position
+ * @param h height
  * @returns a node with the camera
  */
 function mast(name, x, z, h)
@@ -272,16 +275,16 @@ function mast(name, x, z, h)
 
 /**
  * Generates a solar pannel with characteristic line grid, tilted to a certain angle.
- * @param {*} name given name
- * @param {*} x position
- * @param {*} y position
- * @param {*} z position
- * @param {*} w width
- * @param {*} h height
- * @param {*} d depth
- * @param {*} cols number of columns
- * @param {*} rows number of rows
- * @param {*} tilt angle of the pannel
+ * @param name given name
+ * @param x position
+ * @param y position
+ * @param z position
+ * @param w width
+ * @param h height
+ * @param d depth
+ * @param cols number of columns
+ * @param rows number of rows
+ * @param tilt angle of the pannel
  * @returns a node the solar pannel
  */
 function solar_panel(name, x, y, z, w, h, d, cols, rows, tilt)
@@ -305,12 +308,12 @@ function solar_panel(name, x, y, z, w, h, d, cols, rows, tilt)
 
 /**
  * Generates two supports that go under the solar pannel.
- * @param {*} name given name
- * @param {*} x position
- * @param {*} y position
- * @param {*} z position
- * @param {*} w width
- * @param {*} d depth
+ * @param name given name
+ * @param x position
+ * @param y position
+ * @param z position
+ * @param w width
+ * @param d depth
  * @returns a node with both supports
  */
 function supports(name, x, y, z, w, d)
@@ -355,9 +358,9 @@ function lower_arm()
 
 /**
  * Generates the rover arm.
- * @param {*} x position
- * @param {*} y position
- * @param {*} z position
+ * @param x position
+ * @param y position
+ * @param z position
  * @returns a node with the arm structure (joint and rest)
  */
 function arm(x, y, z)
@@ -407,7 +410,6 @@ function build_scene()
 
 const held = new Set();
 let help;
-let mode = 0;
 
 /**
  * 
@@ -433,7 +435,7 @@ function setup_help()
 
 /**
  * Interpreter of single key click events.
- * @param {*} key the pressed key
+ * @param key the pressed key
  */
 function on_key(key)
 {
@@ -467,7 +469,7 @@ function on_key(key)
         case '?':
             help.style.display = help.style.display === "none" ? "" : "none";
             break;
-        case ' ':       // wireframe / solid / both
+        case ' ':
             mode = (mode + 1) % 3;
             break;
     }
@@ -475,7 +477,7 @@ function on_key(key)
 
 /**
  * 
- * @param {*} dy 
+ * @param dy 
  */
 function on_wheel(dy) 
 {
@@ -487,14 +489,14 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
  * 
- * @param {*} joint 
- * @param {*} axis 
- * @param {*} plus 
- * @param {*} minus 
- * @param {*} dt 
- * @param {*} lo 
- * @param {*} hi 
- * @param {*} rate 
+ * @param joint 
+ * @param axis 
+ * @param plus 
+ * @param minus 
+ * @param dt 
+ * @param lo 
+ * @param hi 
+ * @param rate 
  */
 function turn(joint, axis, plus, minus, dt, lo, hi, rate)
 {
@@ -509,8 +511,8 @@ function turn(joint, axis, plus, minus, dt, lo, hi, rate)
 
 /**
  * 
- * @param {*} rover 
- * @param {*} dt 
+ * @param rover 
+ * @param dt 
  */
 function dir_movements(rover, dt)
 {
@@ -552,9 +554,9 @@ function jaw_target()
 
 /**
  * 
- * @param {*} jaw1 
- * @param {*} jaw2 
- * @param {*} dt 
+ * @param jaw1 
+ * @param jaw2 
+ * @param dt 
  */
 function jaw_movements(jaw1, jaw2, dt)
 {
@@ -614,7 +616,7 @@ function release()
 
 /**
  * Responsible for dealing with key holding events.
- * @param {*} dt time interval 
+ * @param dt time interval 
  */
 function update(dt)
 {
@@ -699,16 +701,22 @@ function setup(shaders)
     window.requestAnimationFrame(animate);
 }
 
+/**
+ * 
+ * @param primitive 
+ * @param mv
+ */
 function draw_primitive(primitive, mv)
 {
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_model_view"), false, flatten(mv));
     const colour = gl.getUniformLocation(program, "u_color");
     const shape = PRIMITIVES[primitive.geometry];
 
-    if (mode !== 1) {                   // sólido ou ambos
+    if (mode !== 1) {
         gl.uniform4fv(colour, primitive.colour);
         shape.draw(gl, program, gl.TRIANGLES);
     }
+
     if (mode !== 0) {
         gl.uniform4fv(colour, mode === 2 ? black : primitive.colour);
         shape.draw(gl, program, gl.LINES);

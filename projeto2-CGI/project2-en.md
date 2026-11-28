@@ -421,7 +421,7 @@ the projection is isometric; equal for two, dimetric; otherwise, trimetric.
 
 ## Possible Challenges
 
-| ![Mast camera following the gripper](./assets/prj2/rover-mast-camera.png) |
+| ![Mast camera following the gripper](prj2/rover-mast-camera.png) |
 |:--:|
 | *The mast camera, tracking the gripper* |
 
