@@ -462,6 +462,7 @@ function on_key(key)
         case 'r':
             preset = 0;
             [theta, gamma] = PRESETS[0];
+            zoom = 2.5;
             break;
         case 'x':
             steer = 0;
@@ -740,6 +741,17 @@ function view_rects()
     ];
 }
 
+function make_projection(perspective_on, aspect, zoom, distance)
+{
+    if (!perspective_on) {
+        return ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 100);
+    }
+
+    let fovy = 2 * Math.atan(zoom / distance) * 180 / Math.PI;
+    fovy = Math.min(fovy, 120);
+    return perspective(fovy, aspect, 1, 100);
+}
+
 //
 const rad = d => d * Math.PI / 180;
 
@@ -770,7 +782,8 @@ function animate(time)
         const target = vec3(pos[0], v[0], pos[2]);
         const eye = vec3(pos[0] + v[1], v[2], pos[2] + v[3]);
         const V = lookAt(eye, target, vec3(0, v[4], v[5]));
-        const P = ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 100);
+        const distance = Math.hypot(v[1], v[2] - v[0], v[3]);
+        const P = make_projection(all_perspectives, aspect, zoom, distance);
 
         gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_projection"), false, flatten(P));
 
