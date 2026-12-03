@@ -1,5 +1,5 @@
 import { loadShadersFromURLS, buildProgramFromSources, setupWebGL } from "../../libs/utils.js";
-import { flatten, lookAt, ortho, perspective, vec3 } from "../../libs/MV.js";
+import { flatten, lookAt, ortho, perspective, vec3, normalMatrix } from "../../libs/MV.js";
 import { node, leaf, find, count_primitives, draw, system, world_pos, reparent } from "./scenegraph.js";
 
 import * as STACK from "../../libs/stack.js";
@@ -754,7 +754,8 @@ function setup(shaders)
  */
 function draw_primitive(primitive, mv)
 {
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_model_view"), false, flatten(mv));
+    gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_mModelView"), false, flatten(mv));
+    gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_mNormals"), false, flatten(normalMatrix(mv)));
     const colour = gl.getUniformLocation(program, "u_color");
     const shape = PRIMITIVES[primitive.geometry];
 
@@ -839,7 +840,7 @@ function animate(time)
         const distance = Math.hypot(v[1], v[2] - v[0], v[3]);
         const P = make_projection(all_perspectives, aspect, zoom, distance);
 
-        gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_projection"), false, flatten(P));
+        gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_mProjection"), false, flatten(P));
 
         STACK.loadMatrix(V);
         draw(scene, draw_primitive);
