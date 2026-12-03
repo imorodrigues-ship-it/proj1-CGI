@@ -153,7 +153,7 @@ function rocks(count)
         let sy = rand(0.2, 0.4);
         let sz = rand(0.2, 0.4);
 
-        rocks.push(leaf("rock " + i, "sphere", black, { t: [x, sy / 2, z], s: [sx / 2, sy / 2, sz / 2] }));
+        rocks.push(leaf("rock " + i, "sphere", black, { t: [x, sy / 4, z], s: [sx / 2, sy / 2, sz / 2] }));
     }
     return node("rocks", {}, rocks);
 }
@@ -647,11 +647,12 @@ function release()
     const bin = find(scene, "bin");
     const tp = world_pos(tool);
     const bp = system(bin, tp);
-    const r = curr_rock.transform.scale[1];
+    const r = curr_rock.transform.scale[1] / 2;
 
     if (Math.abs(bp[0]) < 0.2 && Math.abs(bp[2]) < 0.2) {
+        const lim = 0.17 - Math.max(curr_rock.transform.scale[0], curr_rock.transform.scale[2]) / 2;
         reparent(curr_rock, bin);
-        curr_rock.transform.translation = [bp[0], 0.03 + r, bp[2]];
+        curr_rock.transform.translation = [clamp(bp[0], -lim, lim), 0.03 + r, clamp(bp[2], -lim, lim)];
         bin_count++;
     } else {
         reparent(curr_rock, find(scene, "rocks"));
