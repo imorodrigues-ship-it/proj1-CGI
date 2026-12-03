@@ -410,6 +410,7 @@ function build_scene()
 
 const held = new Set();
 let help;
+let labels = [];
 
 /**
  * 
@@ -422,7 +423,10 @@ function setup_help()
         "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
         "pointer-events: none; user-select: none; }" +
         "#help th, #help td { padding: 3px 10px; text-align: left; border-bottom: 1px solid #333; }" +
-        "#help code { background: #333; padding: 1px 5px; border-radius: 3px; }";
+        "#help code { background: #333; padding: 1px 5px; border-radius: 3px; }" +
+        ".view-label { position: fixed; z-index: 10; padding: 2px 8px; margin: 6px;" +
+        "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
+        "pointer-events: none; user-select: none; border-radius: 3px; }";
     document.head.appendChild(style);
 
     help = document.createElement("table");
@@ -431,6 +435,47 @@ function setup_help()
         "<tr><th>Input</th><th>Effect</th></tr>" +
         CONTROLS.map(([keys, effect]) => "<tr><td><code>" + keys + "</code></td><td>" + effect + "</td></tr>").join("");
     document.body.appendChild(help);
+
+    for (let i = 0; i < 4; i++) {
+        const l = document.createElement("div");
+        l.className = "view-label";
+        document.body.appendChild(l);
+        labels.push(l);
+    }
+}
+
+/**
+ * 
+ * @param rects 
+ */
+function update_labels(rects)
+{
+    const projection = all_perspectives ? "perspective" : "parallel";
+    const views = ["Isometric", "Dimetric", "Trimetric"];
+
+    const t = rad(theta), g = rad(gamma);
+    const fx = Math.sqrt(1 - Math.sin(t) ** 2 * Math.cos(g) ** 2);
+    const fy = Math.cos(g);
+    const fz = Math.sqrt(1 - Math.cos(t) ** 2 * Math.cos(g) ** 2);
+    const factors = "(" + fx.toFixed(2) + " : " + fy.toFixed(2) + " : " + fz.toFixed(2) + ")";
+
+    const names = [
+        "Front (" + projection + ")",
+        "Left (" + projection + ")",
+        "Top (" + projection + ")",
+        "Axonometric - " + (all_perspectives ? "perspective" : views[preset]) +
+            " θ = " + theta.toFixed(1) + "°, γ = " + gamma.toFixed(1) + "° " + factors,
+    ];
+    
+    labels.forEach(l => l.style.display = "none");
+
+    for (const [i, [x, y, w, h]] of rects) {
+        const l = labels[i];
+        l.textContent = names[i];
+        l.style.display = "block";
+        l.style.left = x + "px";
+        l.style.top = (canvas.height - (y + h)) + "px";
+    }
 }
 
 /**
@@ -741,11 +786,17 @@ function view_rects()
     ];
 }
 
+/**
+ * 
+ * @param perspective_on 
+ * @param aspect 
+ * @param zoom 
+ * @param distance 
+ * @returns 
+ */
 function make_projection(perspective_on, aspect, zoom, distance)
 {
-    if (!perspective_on) {
-        return ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 100);
-    }
+    if (!perspective_on) return ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 100);
 
     let fovy = 2 * Math.atan(zoom / distance) * 180 / Math.PI;
     fovy = Math.min(fovy, 120);
@@ -774,7 +825,10 @@ function animate(time)
     VIEWS[3] = [0.5, dist * Math.sin(rad(theta)) * Math.cos(rad(gamma)),
         0.5 + dist * Math.sin(rad(gamma)), dist * Math.cos(rad(theta)) * Math.cos(rad(gamma)), 1, 0];
 
-    for (const [i, [x, y, w, h]] of view_rects()) {
+    const rects = view_rects();
+    update_labels(rects);
+
+    for (const [i, [x, y, w, h]] of rects) {
         const v = VIEWS[i];
         gl.viewport(x, y, w, h);
 
