@@ -2,37 +2,74 @@
 
 precision mediump float;
 
+const int MAX_LIGHTS = 8;
+
+struct LightInfo {
+    vec3 ambient;
+    vec3 diffuse;
+    vec3 specular;
+    vec4 position;
+    vec3 axis;
+    float aperture;
+    float cutoff;
+};
+
+struct MaterialInfo {
+    vec3 Ka;
+    vec3 Kd;
+    vec3 Ks;
+    float shininess;
+};
+
+uniform LightInfo u_lights[MAX_LIGHTS];
+uniform MaterialInfo u_material;
+uniform int u_n_lights;
 uniform vec4 u_color;
+uniform bool u_noLighting;
 
-const vec3 materialSpe = vec3(1.0, 1.0, 1.0);
-const float shininess = 6.0;
-
-const vec3 lightAmb = vec3(0.2, 0.2, 0.2);
-const vec3 lightDif = vec3(0.7, 0.7, 0.7);
-const vec3 lightSpe = vec3(1.0, 1.0, 1.0);
-
-vec3 specularColor = lightSpe * materialSpe;
-
-in vec3 v_light;
+in vec3 v_posC;
 in vec3 v_viewer;
 in vec3 v_normal;
 out vec4 color;
 
 void main() {
-    vec3 ambientColor = lightAmb * u_color.rgb;
-    vec3 diffuseColor = lightDif * u_color.rgb;
+    if (u_noLighting) {
+        color = u_color;
+        return;
+    }
 
-    vec3 L = normalize(v_light);
     vec3 V = normalize(v_viewer);
     vec3 N = normalize(v_normal);
-    vec3 H = normalize(L+V);
 
-    float diffuseFactor = max( dot(L,N), 0.0 );
-    vec3 diffuse = diffuseFactor * diffuseColor;
+    vec3 result = vec3(0.0, 0.0, 0.0);
+    for (int i = 0; i < u_n_lights; i++) {
 
-    float specularFactor = pow(max(dot(N,H), 0.0), shininess);
-    vec3 specular = specularFactor * specularColor;
-    
-    if( dot(L,N) < 0.0 ) specular = vec3(0.0, 0.0, 0.0);
-    color = vec4(ambientColor + diffuse + specular, 1.0);
+        vec3 L;
+        float spot = 1.0;
+        vec3 ambientColor = u_lights[i].ambient / 255.0 * u_material.Ka;
+        vec3 diffuseColor = u_lights[i].diffuse / 255.0 * u_material.Kd;
+        vec3 specularColor = u_lights[i].specular / 255.0 * u_material.Ks;
+
+        if (u_lights[i].position.w == 0.0) L = normalize(u_lights[i].position.xyz);
+        else {
+            L = normalize(u_lights[i].position.xyz - v_posC);
+            if (u_lights[i].aperture > 0.0) {
+                float cosA = dot(-L, normalize(u_lights[i].axis));
+                if (cosA < cos(radians(u_lights[i].aperture))) spot = 0.0;
+                else spot = pow(cosA, u_lights[i].cutoff);
+            }
+        }
+
+        vec3 H = normalize(L + V);
+
+        float diffuseFactor = max( dot(L,N), 0.0 );
+        vec3 diffuse = diffuseFactor * diffuseColor;
+
+        float specularFactor = pow(max(dot(N,H), 0.0), u_material.shininess);
+        vec3 specular = specularFactor * specularColor;
+
+        if( dot(L,N) < 0.0 ) specular = vec3(0.0, 0.0, 0.0);
+        result += ambientColor + spot * (diffuse + specular);
+    }
+    color = vec4(result, 1.0);
 }

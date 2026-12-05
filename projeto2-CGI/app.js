@@ -1,5 +1,5 @@
 import { loadShadersFromURLS, buildProgramFromSources, setupWebGL } from "../../libs/utils.js";
-import { flatten, lookAt, ortho, perspective, vec3, normalMatrix } from "../../libs/MV.js";
+import { flatten, lookAt, ortho, perspective, vec3, normalMatrix, mult, translate, rotate } from "../../libs/MV.js";
 import { node, leaf, find, count_primitives, draw, system, world_pos, reparent } from "./scenegraph.js";
 
 import * as STACK from "../../libs/stack.js";
@@ -8,6 +8,7 @@ import * as SPHERE from "../../libs/objects/sphere.js";
 import * as CYLINDER from "../../libs/objects/cylinder.js";
 import * as PYRAMID from "../../libs/objects/pyramid.js";
 import * as TORUS from "../../libs/objects/torus.js";
+import * as dat from "../../libs/dat.gui.module.js";
 
 /** @type {HTMLCanvasElement} */
 let canvas;
@@ -15,20 +16,6 @@ let canvas;
 let gl;
 
 const PRIMITIVES = { cube: CUBE, sphere: SPHERE, cylinder: CYLINDER, pyramid: PYRAMID, torus: TORUS };
-
-//Constants defining colors used in the scene
-const white = [0.93, 0.89, 0.84, 1];
-const black = [0.08, 0.08, 0.08, 1];
-const light_black = [0.2, 0.2, 0.2, 1];
-const grey = [0.55, 0.5, 0.5, 1];
-const blue = [0.1, 0.1, 0.3, 1];
-const yellow = [0.85, 0.55, 0.15, 1];
-const brown = [0.6, 0.45, 0.35, 1];
-const soft_brown = [0.5, 0.36, 0.28, 1];
-const silver = [0.72, 0.74, 0.8, 1];
-
-//Constant defining all the wheel denominations
-const WHEELS = ["front left", "front right", "center left", "center right", "back left", "back right"];
 
 //Constant defining the control pannel shown in the screen
 const CONTROLS = [
@@ -55,18 +42,21 @@ const CONTROLS = [
 //Matrix containing values for x, y and z axis as well as screen width and height,
 //according to a specific view
 const VIEWS = [
-    [0, 0, 0, 10, 1, 0],  //front
-    [0, -10, 0, 0, 1, 0],  //left
-    [0, 0, 10, 0, 0, -1],  //top
+    [0, 0, 0, 10, 1, 0],       //front
+    [0, -10, 0, 0, 1, 0],      //left
+    [0, 0, 10, 0, 0, -1],      //top
     [0.5, 10, 8.5, 10, 1, 0],  //axonometric
 ];
 
 //Matrix containing values for θ and γ according to specific projections
 const PRESETS = [
-    [45, 35.3],   //isometric
-    [45, 48.6],   //dimetric
+    [45, 35.3],     //isometric
+    [45, 48.6],     //dimetric
     [29.1, 50.6],   //trimetric
 ];
+
+//Constant defining all the wheel denominations
+const WHEELS = ["front left", "front right", "center left", "center right", "back left", "back right"];
 
 //Claw arm positions
 const ARM_X = 0.86;
@@ -87,7 +77,7 @@ let view = 3;
 let preset = 0;
 let mode = 0;
 
-//Bariables defining theta and gamma angles for projections (setup as isometric)
+//Variables defining theta and gamma angles for projections (setup as isometric)
 let theta = PRESETS[0][0];
 let gamma = PRESETS[0][1];
 
@@ -108,6 +98,19 @@ let zoom = 2.5;
 // ground and a small rover with an arm, which keys q and e turn. Replace it
 // with the ground, the rocks and the rover.
 // ---------------------------------------------------------------------------
+
+//Material converter: takes a color, a specular coefficient and a shininess value and builds a MaterialInfo
+const mat = (c, ks, n) => ({ Ka: c.slice(0,3), Kd: c.slice(0,3), Ks: [ks, ks, ks], shininess: n });
+
+//Constants defining colors used in the scene
+const white = mat([0.93, 0.89, 0.84, 1], 0.3, 20);      //body paint
+const black = mat([0.08, 0.08, 0.08, 1], 0.05, 5);      //rubber
+const grey = mat([0.55, 0.5, 0.5, 1], 0.05, 4);         //rock
+const blue = mat([0.1, 0.1, 0.3, 1], 0.8, 90);          //silicon
+const yellow = mat([0.85, 0.55, 0.15, 1], 0.5, 40);     //plastic
+const brown = mat([0.6, 0.45, 0.35, 1], 0.02, 3);       //soil
+const soft_brown = mat([0.5, 0.36, 0.28, 1], 0.02, 3);  //soil
+const silver = mat([0.72, 0.74, 0.8, 1], 0.9, 80);      //metal
 
 /**
  * Builds the checkered tile ground
@@ -131,7 +134,7 @@ function tiles(count, size)
     return node("tiles", {}, tiles);
 }
 
-//Limits a random generated number to 2 given values (high and low)
+//Limits a random generated number to 2 given values (low and high)
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
 /**
@@ -153,7 +156,7 @@ function rocks(count)
         let sy = rand(0.2, 0.4);
         let sz = rand(0.2, 0.4);
 
-        rocks.push(leaf("rock " + i, "sphere", black, { t: [x, sy / 4, z], s: [sx / 2, sy / 2, sz / 2] }));
+        rocks.push(leaf("rock " + i, "sphere", grey, { t: [x, sy / 4, z], s: [sx / 2, sy / 2, sz / 2] }));
     }
     return node("rocks", {}, rocks);
 }
@@ -189,8 +192,8 @@ function dots(name, color, x, y, z, d, th)
 function rockers(name, y, z, len, th)
 {
     return node(name, {}, [
-        leaf("left", "cube", grey, { t: [0, y, z], s: [len, th, th] }),
-        leaf("right", "cube", grey, { t: [0, y, -z], s: [len, th, th] }),
+        leaf("left", "cube", silver, { t: [0, y, z], s: [len, th, th] }),
+        leaf("right", "cube", silver, { t: [0, y, -z], s: [len, th, th] }),
     ]);
 }
 
@@ -207,7 +210,7 @@ function wheel(name, z)
         node(name + " steer", { r: [90, 0, 0] }, [
             node(name + " spin", {}, [
                 leaf("tire", "cylinder", black, { s: [0.5, 0.16, 0.5] }),
-                leaf("rim", "cylinder", grey, { s: [0.32, 0.162, 0.32] }),
+                leaf("rim", "cylinder", silver, { s: [0.32, 0.162, 0.32] }),
                 leaf("spoke 1", "cube", black, { r: [0, 0, 0], s: [0.32, 0.17, 0.03] }),
                 leaf("spoke 2", "cube", black, { r: [0, 90, 0], s: [0.32, 0.17, 0.03] }),
             ])
@@ -264,11 +267,11 @@ function bin(name, x, y, z, w, h, d)
 function mast(name, x, z, h)
 {
     return node(name, { t: [x, 0.6, z] }, [
-        leaf("base", "sphere", grey, { s: [0.1, 0.1, 0.1] }),
+        leaf("base", "sphere", silver, { s: [0.1, 0.1, 0.1] }),
         leaf("pole", "cylinder", white, { t: [0, h / 2, 0], s: [0.04, h, 0.04] }),
         node("camera", { t: [0, h + 0.06, 0] }, [
             leaf("head", "cube", black, { s: [0.18, 0.12, 0.32] }),
-            dots("camera dot", grey, 0.1, 0, 0.08, 0.055, 0.02),
+            dots("camera dot", silver, 0.1, 0, 0.08, 0.055, 0.02),
         ])
     ]);
 }
@@ -319,8 +322,8 @@ function solar_panel(name, x, y, z, w, h, d, cols, rows, tilt)
 function supports(name, x, y, z, w, d)
 {
     const supports = [];
-    supports.push(leaf("support L", "cylinder", grey, { t: [w * 0.35, -0.06, d / 4], s: [0.04, 0.40, 0.04] }));
-    supports.push(leaf("support R", "cylinder", grey, { t: [w * 0.35, -0.06, - d / 4], s: [0.04, 0.40, 0.04] }));
+    supports.push(leaf("support L", "cylinder", silver, { t: [w * 0.35, -0.06, d / 4], s: [0.04, 0.40, 0.04] }));
+    supports.push(leaf("support R", "cylinder", silver, { t: [w * 0.35, -0.06, - d / 4], s: [0.04, 0.40, 0.04] }));
     return node(name, { t: [x, y, z] }, supports);
 }
 
@@ -333,12 +336,13 @@ function claw()
 {
     return node("claw", { t: [0, 0.45, 0] }, [
         leaf("hand", "cube", black, { t: [0, 0.05, 0], s: [0.1, 0.05, 0.3] }),
+        leaf("headlight", "cylinder", silver, { t: [-0.04, 0.05, 0], s: [0.05, 0.04, 0.1] }),
         node("tool", { t: [0, 0.2, 0] }),
         node("jaw 1", { t: [0, 0, GRIP_OPEN] }, [
-            leaf("jaw 1 shape", "cube", grey, { t: [0.01, 0.15, 0.05], s: [0.02, 0.15, 0.03] }),
+            leaf("jaw 1 shape", "cube", silver, { t: [0.01, 0.15, 0.05], s: [0.02, 0.15, 0.03] }),
         ]),
         node("jaw 2", { t: [0, 0, -GRIP_OPEN] }, [
-            leaf("jaw 2 shape", "cube", grey, { t: [0.01, 0.15, -0.05], s: [0.02, 0.15, 0.03] }),
+            leaf("jaw 2 shape", "cube", silver, { t: [0.01, 0.15, -0.05], s: [0.02, 0.15, 0.03] }),
         ]),
     ]);
 }
@@ -350,7 +354,7 @@ function claw()
 function lower_arm()
 {
     return node("elbow", { t: [0, 0.65, 0], r: [0, 0, -145] }, [
-        leaf("elbow joint", "sphere", grey, { s: [0.08, 0.08, 0.08] }),
+        leaf("elbow joint", "sphere", silver, { s: [0.08, 0.08, 0.08] }),
         leaf("forearm", "cube", white, { t: [0, 0.250, 0], s: [0.05, 0.45, 0.05] }),
         claw("claw"),
     ]);
@@ -366,7 +370,7 @@ function lower_arm()
 function arm(x, y, z)
 {
     return node("arm", { t: [x, y, z] }, [
-        leaf("arm joint", "sphere", grey, { s: [0.08, 0.08, 0.08] }),
+        leaf("arm joint", "sphere", silver, { s: [0.08, 0.08, 0.08] }),
         node("shoulder", { t: [0, 0, 0], r: [0, 0, -25] }, [
             leaf("upper arm", "cube", white, { t: [0, 0.315, 0], s: [0.05, 0.65, 0.05] }),
             lower_arm(),
@@ -385,14 +389,14 @@ function build_scene()
         rocks(8),
         node("rover", { t: [0, 0, 0] }, [
             leaf("base", "cube", white, { t: [0, 0.5, 0], s: [1.5, 0.2, 1] }),
-            dots("base dot", silver, 0.76, 0.55, 0.4, 0.07, 0.01),
+            dots("headlight", silver, 0.76, 0.55, 0.4, 0.07, 0.01),
             rockers("rocker", 0.38, 0.58, 1.2, 0.06),
             wheel_pair("front", 0.55),
             wheel_pair("center", 0.0),
             wheel_pair("back", -0.55),
             solar_panel("solar panel", -0.48, 0.67, 0, 1, 0.04, 1.3, 4, 5, 20),
             supports("supports", -0.47, 0.67, 0, 1, 1.3),
-            leaf("exauster", "cylinder", grey, { t: [-0.8, 0.47, 0.35], r: [0, 0, 90], s: [0.1, 0.25, 0.1] }),
+            leaf("exauster", "cylinder", silver, { t: [-0.8, 0.47, 0.35], r: [0, 0, 90], s: [0.1, 0.25, 0.1] }),
             bin("bin", 0.45, 0.6, -0.25, 0.4, 0.2, 0.4),
             mast("mast", 0.58, 0.35, 0.9),
             leaf("arm mount", "cylinder", black, { t: [ARM_X - 0.09, ARM_Y - 0.06, ARM_Z], r: [0, 90, 0], s: [0.2, 0.1, 0.2] }),
@@ -409,74 +413,6 @@ function build_scene()
 // ---------------------------------------------------------------------------
 
 const held = new Set();
-let help;
-let labels = [];
-
-/**
- * 
- */
-function setup_help()
-{
-    const style = document.createElement("style");
-    style.textContent =
-        "#help { position: fixed; bottom: 10px; right: 10px; z-index: 10; border-collapse: collapse;" +
-        "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
-        "pointer-events: none; user-select: none; }" +
-        "#help th, #help td { padding: 3px 10px; text-align: left; border-bottom: 1px solid #333; }" +
-        "#help code { background: #333; padding: 1px 5px; border-radius: 3px; }" +
-        ".view-label { position: fixed; z-index: 10; padding: 2px 8px; margin: 6px;" +
-        "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
-        "pointer-events: none; user-select: none; border-radius: 3px; }";
-    document.head.appendChild(style);
-
-    help = document.createElement("table");
-    help.id = "help";
-    help.innerHTML =
-        "<tr><th>Input</th><th>Effect</th></tr>" +
-        CONTROLS.map(([keys, effect]) => "<tr><td><code>" + keys + "</code></td><td>" + effect + "</td></tr>").join("");
-    document.body.appendChild(help);
-
-    for (let i = 0; i < 4; i++) {
-        const l = document.createElement("div");
-        l.className = "view-label";
-        document.body.appendChild(l);
-        labels.push(l);
-    }
-}
-
-/**
- * 
- * @param rects 
- */
-function update_labels(rects)
-{
-    const projection = all_perspectives ? "perspective" : "parallel";
-    const views = ["Isometric", "Dimetric", "Trimetric"];
-
-    const t = rad(theta), g = rad(gamma);
-    const fx = Math.sqrt(1 - Math.sin(t) ** 2 * Math.cos(g) ** 2);
-    const fy = Math.cos(g);
-    const fz = Math.sqrt(1 - Math.cos(t) ** 2 * Math.cos(g) ** 2);
-    const factors = "(" + fx.toFixed(2) + " : " + fy.toFixed(2) + " : " + fz.toFixed(2) + ")";
-
-    const names = [
-        "Front (" + projection + ")",
-        "Left (" + projection + ")",
-        "Top (" + projection + ")",
-        "Axonometric - " + (all_perspectives ? "perspective" : views[preset]) +
-            " θ = " + theta.toFixed(1) + "°, γ = " + gamma.toFixed(1) + "° " + factors,
-    ];
-    
-    labels.forEach(l => l.style.display = "none");
-
-    for (const [i, [x, y, w, h]] of rects) {
-        const l = labels[i];
-        l.textContent = names[i];
-        l.style.display = "block";
-        l.style.left = x + "px";
-        l.style.top = (canvas.height - (y + h)) + "px";
-    }
-}
 
 /**
  * Interpreter of single key click events.
@@ -695,6 +631,39 @@ function update(dt)
 
 // ---------------------------------------------------------------------------
 
+//Constant defining the values available in gui for the body material (same as seen above)
+const BODY_PRESETS = {
+    paint:   mat([0.93, 0.89, 0.84, 1], 0.3, 20),
+    metal:   mat([0.72, 0.74, 0.8, 1], 0.9, 80),
+    silicon: mat([0.1, 0.1, 0.3, 1], 0.8, 90),
+    plastic: mat([0.85, 0.55, 0.15, 1], 0.5, 40),
+};
+
+//Constant defining the light array passed on to fragment shader
+const lights = [
+    { name: "sun", enabled: true, node: null,
+      position: [0, 0, 0, 0], axis: [0, 0, 0],
+      ambient: [51, 51, 51], diffuse: [179, 179, 179], specular: [255, 255, 255],
+      aperture: 0, cutoff: 0 },
+    { name: "moon", enabled: false, node: null,
+      position: [0, 0, 0, 0], axis: [0, 0, 0],
+      ambient: [25, 25, 50], diffuse: [0, 0, 0], specular: [0, 0, 0],
+      aperture: 0, cutoff: 0 },
+    { name: "headlight left", enabled: false, node: "rover",
+      position: [ 0.76, 0.55, 0.4, 1], axis: [1, -0.15, 0],
+      ambient: [0, 0, 0], diffuse: [255, 255, 230], specular: [255, 255, 255],
+      aperture: 25, cutoff: 10 },
+    { name: "headlight right", enabled: false, node: "rover",
+      position: [0.76, 0.55, -0.4, 1], axis: [1, -0.15, 0],
+      ambient: [0, 0, 0], diffuse: [255, 255, 230], specular: [255, 255, 255],
+      aperture: 25, cutoff: 10 },
+];
+
+//Constant defining the sun: its elevation and azimuth angles
+//Constant defining the settings preset for lighting, rover body material and day/night modde
+const sun = { elevation: 45, azimuth: 40 };
+const settings = { lighting: true, body: "paint", mode: "day"};
+
 function resize()
 {
     canvas.width = window.innerWidth;
@@ -718,12 +687,120 @@ function setup_input()
     });
 }
 
+/**
+ * Responsible for setting up the help table with the commands and the labels for the different views.
+ */
+let help;
+let labels = [];
+function setup_help()
+{
+    const style = document.createElement("style");
+    style.textContent =
+        "#help { position: fixed; bottom: 10px; right: 10px; z-index: 10; border-collapse: collapse;" +
+        "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
+        "pointer-events: none; user-select: none; }" +
+        "#help th, #help td { padding: 3px 10px; text-align: left; border-bottom: 1px solid #333; }" +
+        "#help code { background: #333; padding: 1px 5px; border-radius: 3px; }" +
+        ".view-label { position: fixed; z-index: 10; padding: 2px 8px; margin: 6px;" +
+        "background: rgba(20, 20, 24, 0.8); color: #ddd; font: 12px/1.4 sans-serif;" +
+        "pointer-events: none; user-select: none; border-radius: 3px; }";
+    document.head.appendChild(style);
+
+    help = document.createElement("table");
+    help.id = "help";
+    help.innerHTML =
+        "<tr><th>Input</th><th>Effect</th></tr>" +
+        CONTROLS.map(([keys, effect]) => "<tr><td><code>" + keys + "</code></td><td>" + effect + "</td></tr>").join("");
+    document.body.appendChild(help);
+
+    for (let i = 0; i < 4; i++) {
+        const l = document.createElement("div");
+        l.className = "view-label";
+        document.body.appendChild(l);
+        labels.push(l);
+    }
+}
+
+/**
+ * Sets up the data.gui for the changeable sun angles, rover body materials, enables and
+ * disables lighting and can switch to day and night time.
+ */
+function setup_gui() 
+{
+    const gui = new dat.GUI({ hideable: false });
+
+    for (const l of lights) {
+        const f = gui.addFolder(l.name);
+        f.add(l, "enabled").listen();
+        f.addColor(l, "ambient");
+        f.addColor(l, "diffuse");
+        f.addColor(l, "specular");
+        if (l.aperture > 0) {
+            f.add(l, "aperture", 1, 90);
+            f.add(l, "cutoff", 0, 50);
+        }
+    }
+
+    gui.add(sun, "elevation", 0, 90).listen();
+    gui.add(sun, "azimuth", 0, 360).listen();
+    gui.add(settings, "lighting");
+
+    gui.add(settings, "body", Object.keys(BODY_PRESETS)).name("body material").onChange(name => {
+        const p = BODY_PRESETS[name];
+        for (const k of ["Ka", "Kd", "Ks"])
+            for (let i = 0; i < 3; i++) white[k][i] = p[k][i];
+        white.shininess = p.shininess;
+    });
+
+    gui.add(settings, "mode", ["day", "night"]).onChange(name => {
+        const day = name === "day";
+        for (const l of lights) l.enabled = (l.name === "sun") === day;
+    });
+}
+
+//Converts given angle in degrees to radians
+const rad = d => d * Math.PI / 180;
+
+/**
+ * 
+ * @param rects 
+ */
+function update_labels(rects)
+{
+    const projection = all_perspectives ? "perspective" : "parallel";
+    const views = ["Isometric", "Dimetric", "Trimetric"];
+
+    const t = rad(theta), g = rad(gamma);
+    const fx = Math.sqrt(1 - Math.sin(t) ** 2 * Math.cos(g) ** 2);
+    const fy = Math.cos(g);
+    const fz = Math.sqrt(1 - Math.cos(t) ** 2 * Math.cos(g) ** 2);
+    const factors = "(" + fx.toFixed(2) + " : " + fy.toFixed(2) + " : " + fz.toFixed(2) + ")";
+
+    const names = [
+        "Front (" + projection + ")",
+        "Left (" + projection + ")",
+        "Top (" + projection + ")",
+        "Axonometric - " + (all_perspectives ? "perspective" : views[preset]) +
+            " θ = " + theta.toFixed(1) + "°, γ = " + gamma.toFixed(1) + "° " + factors,
+    ];
+    
+    labels.forEach(l => l.style.display = "none");
+
+    for (const [i, [x, y, w, h]] of rects) {
+        const l = labels[i];
+        l.textContent = names[i];
+        l.style.display = "block";
+        l.style.left = x + "px";
+        l.style.top = (canvas.height - (y + h)) + "px";
+    }
+}
+
 function setup(shaders)
 {
     canvas = document.getElementById("gl-canvas");
     gl = setupWebGL(canvas);
     gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(1, 1);
+    gl.polygonOffset(2, 2);
 
     program = buildProgramFromSources(gl, shaders["flat.vert"], shaders["flat.frag"]);
 
@@ -741,6 +818,7 @@ function setup(shaders)
 
     setup_input();
     setup_help();
+    setup_gui();
 
     gl.clearColor(0.1, 0.1, 0.12, 1.0);
     gl.enable(gl.DEPTH_TEST);
@@ -757,16 +835,27 @@ function draw_primitive(primitive, mv)
 {
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_mModelView"), false, flatten(mv));
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_mNormals"), false, flatten(normalMatrix(mv)));
-    const colour = gl.getUniformLocation(program, "u_color");
+
+    const m = primitive.colour;
     const shape = PRIMITIVES[primitive.geometry];
+    const no_lights = gl.getUniformLocation(program, "u_noLighting");
+    const colour = gl.getUniformLocation(program, "u_color");
+    const material = [m.Kd[0], m.Kd[1], m.Kd[2], 1];
+
+    gl.uniform3fv(gl.getUniformLocation(program, "u_material.Ka"), m.Ka);
+    gl.uniform3fv(gl.getUniformLocation(program, "u_material.Kd"), m.Kd);
+    gl.uniform3fv(gl.getUniformLocation(program, "u_material.Ks"), m.Ks);
+    gl.uniform1f(gl.getUniformLocation(program, "u_material.shininess"), m.shininess);
 
     if (mode !== 1) {
-        gl.uniform4fv(colour, primitive.colour);
+        gl.uniform1i(no_lights, settings.lighting ? 0 : 1);
+        gl.uniform4fv(colour, material);
         shape.draw(gl, program, gl.TRIANGLES);
     }
 
     if (mode !== 0) {
-        gl.uniform4fv(colour, mode === 2 ? black : primitive.colour);
+        gl.uniform1i(no_lights, 1);
+        gl.uniform4fv(colour, mode == 2 ? [0, 0, 0, 1] : material);
         shape.draw(gl, program, gl.LINES);
     }
 }
@@ -805,8 +894,38 @@ function make_projection(perspective_on, aspect, zoom, distance)
     return perspective(fovy, aspect, 1, 100);
 }
 
-//
-const rad = d => d * Math.PI / 180;
+//Multiplies a 4x4 matrix with a vec4
+const multMat = (M, v) => M.map(row => row[0] * v[0] + row[1] * v[1] + row[2] * v[2] + row[3] * v[3]);
+
+/**
+ * 
+ * @param V 
+ */
+function loadLights(V)
+{
+    const el = rad(sun.elevation);
+    const az = rad(sun.azimuth);
+    lights[0].position = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az), 0];
+
+    const n_lights = lights.filter(l => l.enabled).slice(0, 8);
+    gl.uniform1i(gl.getUniformLocation(program, "u_n_lights"), n_lights.length);
+
+    const f = find(scene, "rover").transform;
+    const rover_m = mult(translate(f.translation[0], f.translation[1], f.translation[2]),
+                rotate(f.rotation[1], [0, 1, 0]));
+
+    n_lights.forEach((l,i) => {
+        const M = l.node === null ? V : mult(V, rover_m);
+        const p = "u_lights[" + i + "].";
+        gl.uniform3fv(gl.getUniformLocation(program, p + "ambient"), l.ambient);
+        gl.uniform3fv(gl.getUniformLocation(program, p + "diffuse"), l.diffuse);
+        gl.uniform3fv(gl.getUniformLocation(program, p + "specular"), l.specular);
+        gl.uniform4fv(gl.getUniformLocation(program, p + "position"), multMat(M, l.position));
+        gl.uniform3fv(gl.getUniformLocation(program, p + "axis"), multMat(M, [...l.axis, 0]).slice(0, 3));
+        gl.uniform1f(gl.getUniformLocation(program, p + "aperture"), l.aperture);
+        gl.uniform1f(gl.getUniformLocation(program, p + "cutoff"), l.cutoff);
+    });
+}
 
 let last_time;
 function animate(time)
@@ -843,6 +962,7 @@ function animate(time)
 
         gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_mProjection"), false, flatten(P));
 
+        loadLights(V);
         STACK.loadMatrix(V);
         draw(scene, draw_primitive);
     }
