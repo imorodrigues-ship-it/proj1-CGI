@@ -100,7 +100,7 @@ let zoom = 2.5;
 // ---------------------------------------------------------------------------
 
 //Material converter: takes a color, a specular coefficient and a shininess value and builds a MaterialInfo
-const mat = (c, ks, n) => ({ Ka: c.slice(0,3), Kd: c.slice(0,3), Ks: [ks, ks, ks], shininess: n });
+const mat = (c, ks, n) => ({ Ka: c.slice(0, 3), Kd: c.slice(0, 3), Ks: [ks, ks, ks], shininess: n });
 
 //Constants defining colors used in the scene
 const white = mat([0.93, 0.89, 0.84, 1], 0.3, 20);      //body paint
@@ -111,6 +111,18 @@ const yellow = mat([0.85, 0.55, 0.15, 1], 0.5, 40);     //plastic
 const brown = mat([0.6, 0.45, 0.35, 1], 0.02, 3);       //soil
 const soft_brown = mat([0.5, 0.36, 0.28, 1], 0.02, 3);  //soil
 const silver = mat([0.72, 0.74, 0.8, 1], 0.9, 80);      //metal
+
+function lamp()
+{
+    const m = mat([0.72, 0.74, 0.8, 1], 0.9, 80); //mesmo material que o silver
+    m.glow = [1, 0.95, 0.7, 1];
+    m.on = false;
+    return m;
+}
+
+const lamp_a = lamp();
+const lamp_b = lamp();
+const lamp_c = lamp();
 
 /**
  * Builds the checkered tile ground
@@ -177,6 +189,14 @@ function dots(name, color, x, y, z, d, th)
     return node(name, {}, [
         leaf("left", "cylinder", color, { t: [x, y, -z], r: [0, 0, 90], s: [d, th, d] }),
         leaf("right", "cylinder", color, { t: [x, y, z], r: [0, 0, 90], s: [d, th, d] }),
+    ]);
+}
+
+function lamps(name, x, y, z, d, th)
+{
+    return node(name, {}, [
+        leaf("lamp -z", "cylinder", lamp_a, { t: [x, y, -z], r: [0, 0, 90], s: [d, th, d] }),
+        leaf("lamp +z", "cylinder", lamp_b, { t: [x, y, z], r: [0, 0, 90], s: [d, th, d] }),
     ]);
 }
 
@@ -336,7 +356,8 @@ function claw()
 {
     return node("claw", { t: [0, 0.45, 0] }, [
         leaf("hand", "cube", black, { t: [0, 0.05, 0], s: [0.1, 0.05, 0.3] }),
-        leaf("headlight", "cylinder", silver, { t: [-0.04, 0.05, 0], s: [0.05, 0.04, 0.1] }),
+        leaf("headlight", "cylinder", lamp_c, { t: [-0.04, 0.05, 0], s: [0.05, 0.04, 0.1] }),
+        node("claw light", { t: [-0.04, 0.08, 0] }),
         node("tool", { t: [0, 0.2, 0] }),
         node("jaw 1", { t: [0, 0, GRIP_OPEN] }, [
             leaf("jaw 1 shape", "cube", silver, { t: [0.01, 0.15, 0.05], s: [0.02, 0.15, 0.03] }),
@@ -389,7 +410,7 @@ function build_scene()
         rocks(8),
         node("rover", { t: [0, 0, 0] }, [
             leaf("base", "cube", white, { t: [0, 0.5, 0], s: [1.5, 0.2, 1] }),
-            dots("headlight", silver, 0.76, 0.55, 0.4, 0.07, 0.01),
+            lamps("front lights", 0.76, 0.55, 0.4, 0.07, 0.01),
             rockers("rocker", 0.38, 0.58, 1.2, 0.06),
             wheel_pair("front", 0.55),
             wheel_pair("center", 0.0),
@@ -603,6 +624,8 @@ function release()
  */
 function update(dt)
 {
+    for (const l of lights) if (l.lamp) l.lamp.on = l.enabled;
+
     const rover = find(scene, "rover");
     dir_movements(rover, dt);
 
@@ -627,42 +650,70 @@ function update(dt)
     if (held.has("ArrowRight")) theta += 60 * dt;
     if (held.has("ArrowUp")) gamma = clamp(gamma + 60 * dt, 10, 89);
     if (held.has("ArrowDown")) gamma = clamp(gamma - 60 * dt, 10, 89);
+
+    update_claw_light();
+}
+
+function update_claw_light()
+{
+    const light = lights.find(l => l.name === "claw light");
+    const p = world_pos(find(scene, "claw light"));
+    const t = world_pos(find(scene, "tool"));
+    const d = [t[0] - p[0], t[1] - p[1], t[2] - p[2]];
+    const len = Math.hypot(d[0], d[1], d[2]);
+
+    light.position = [p[0], p[1], p[2], 1];
+    light.axis = [d[0] / len, d[1] / len, d[2] / len];
 }
 
 // ---------------------------------------------------------------------------
 
 //Constant defining the values available in gui for the body material (same as seen above)
 const BODY_PRESETS = {
-    paint:   mat([0.93, 0.89, 0.84, 1], 0.3, 20),
-    metal:   mat([0.72, 0.74, 0.8, 1], 0.9, 80),
+    paint: mat([0.93, 0.89, 0.84, 1], 0.3, 20),
+    metal: mat([0.72, 0.74, 0.8, 1], 0.9, 80),
     silicon: mat([0.1, 0.1, 0.3, 1], 0.8, 90),
     plastic: mat([0.85, 0.55, 0.15, 1], 0.5, 40),
 };
 
 //Constant defining the light array passed on to fragment shader
 const lights = [
-    { name: "sun", enabled: true, node: null,
-      position: [0, 0, 0, 0], axis: [0, 0, 0],
-      ambient: [51, 51, 51], diffuse: [179, 179, 179], specular: [255, 255, 255],
-      aperture: 0, cutoff: 0 },
-    { name: "moon", enabled: false, node: null,
-      position: [0, 0, 0, 0], axis: [0, 0, 0],
-      ambient: [25, 25, 50], diffuse: [0, 0, 0], specular: [0, 0, 0],
-      aperture: 0, cutoff: 0 },
-    { name: "headlight left", enabled: false, node: "rover",
-      position: [ 0.76, 0.55, 0.4, 1], axis: [1, -0.15, 0],
-      ambient: [0, 0, 0], diffuse: [255, 255, 230], specular: [255, 255, 255],
-      aperture: 25, cutoff: 10 },
-    { name: "headlight right", enabled: false, node: "rover",
-      position: [0.76, 0.55, -0.4, 1], axis: [1, -0.15, 0],
-      ambient: [0, 0, 0], diffuse: [255, 255, 230], specular: [255, 255, 255],
-      aperture: 25, cutoff: 10 },
+    {
+        name: "sun", enabled: true, node: null,
+        position: [0, 0, 0, 0], axis: [0, 0, 0],
+        ambient: [51, 51, 51], diffuse: [179, 179, 179], specular: [255, 255, 255],
+        aperture: 0, cutoff: 0
+    },
+    {
+        name: "moon", enabled: false, node: null,
+        position: [0, 0, 0, 0], axis: [0, 0, 0],
+        ambient: [25, 25, 50], diffuse: [0, 0, 0], specular: [0, 0, 0],
+        aperture: 0, cutoff: 0
+    },
+    {
+        name: "headlight left", enabled: false, node: "rover",
+        position: [0.76, 0.55, 0.4, 1], axis: [1, -0.15, 0],
+        ambient: [0, 0, 0], diffuse: [255, 255, 230], specular: [255, 255, 255],
+        aperture: 25, cutoff: 10, lamp: lamp_a
+    },
+    {
+        name: "headlight right", enabled: false, node: "rover",
+        position: [0.76, 0.55, -0.4, 1], axis: [1, -0.15, 0],
+        ambient: [0, 0, 0], diffuse: [255, 255, 230], specular: [255, 255, 255],
+        aperture: 25, cutoff: 10, lamp: lamp_b
+    },
+    {
+        name: "claw light", enabled: false, node: null,
+        position: [0, 0, 0, 1], axis: [0, -1, 0],
+        ambient: [0, 0, 0], diffuse: [255, 255, 230], specular: [255, 255, 255],
+        aperture: 30, cutoff: 10, lamp: lamp_c
+    },
 ];
 
 //Constant defining the sun: its elevation and azimuth angles
 //Constant defining the settings preset for lighting, rover body material and day/night modde
 const sun = { elevation: 45, azimuth: 40 };
-const settings = { lighting: true, body: "paint", mode: "day"};
+const settings = { lighting: true, body: "paint", mode: "day" };
 
 function resize()
 {
@@ -745,14 +796,16 @@ function setup_gui()
     gui.add(sun, "azimuth", 0, 360).listen();
     gui.add(settings, "lighting");
 
-    gui.add(settings, "body", Object.keys(BODY_PRESETS)).name("body material").onChange(name => {
+    gui.add(settings, "body", Object.keys(BODY_PRESETS)).name("body material").onChange(name =>
+    {
         const p = BODY_PRESETS[name];
         for (const k of ["Ka", "Kd", "Ks"])
             for (let i = 0; i < 3; i++) white[k][i] = p[k][i];
         white.shininess = p.shininess;
     });
 
-    gui.add(settings, "mode", ["day", "night"]).onChange(name => {
+    gui.add(settings, "mode", ["day", "night"]).onChange(name =>
+    {
         const day = name === "day";
         for (const l of lights) l.enabled = (l.name === "sun") === day;
     });
@@ -781,9 +834,9 @@ function update_labels(rects)
         "Left (" + projection + ")",
         "Top (" + projection + ")",
         "Axonometric - " + (all_perspectives ? "perspective" : views[preset]) +
-            " θ = " + theta.toFixed(1) + "°, γ = " + gamma.toFixed(1) + "° " + factors,
+        " θ = " + theta.toFixed(1) + "°, γ = " + gamma.toFixed(1) + "° " + factors,
     ];
-    
+
     labels.forEach(l => l.style.display = "none");
 
     for (const [i, [x, y, w, h]] of rects) {
@@ -841,6 +894,8 @@ function draw_primitive(primitive, mv)
     const no_lights = gl.getUniformLocation(program, "u_noLighting");
     const colour = gl.getUniformLocation(program, "u_color");
     const material = [m.Kd[0], m.Kd[1], m.Kd[2], 1];
+    const glowing = m.on === true;
+    const base = glowing ? m.glow : material;
 
     gl.uniform3fv(gl.getUniformLocation(program, "u_material.Ka"), m.Ka);
     gl.uniform3fv(gl.getUniformLocation(program, "u_material.Kd"), m.Kd);
@@ -848,14 +903,14 @@ function draw_primitive(primitive, mv)
     gl.uniform1f(gl.getUniformLocation(program, "u_material.shininess"), m.shininess);
 
     if (mode !== 1) {
-        gl.uniform1i(no_lights, settings.lighting ? 0 : 1);
-        gl.uniform4fv(colour, material);
+        gl.uniform1i(no_lights, (settings.lighting && !glowing) ? 0 : 1);
+        gl.uniform4fv(colour, base);
         shape.draw(gl, program, gl.TRIANGLES);
     }
 
     if (mode !== 0) {
         gl.uniform1i(no_lights, 1);
-        gl.uniform4fv(colour, mode == 2 ? [0, 0, 0, 1] : material);
+        gl.uniform4fv(colour, mode == 2 ? [0, 0, 0, 1] : base);
         shape.draw(gl, program, gl.LINES);
     }
 }
@@ -912,9 +967,10 @@ function loadLights(V)
 
     const f = find(scene, "rover").transform;
     const rover_m = mult(translate(f.translation[0], f.translation[1], f.translation[2]),
-                rotate(f.rotation[1], [0, 1, 0]));
+        rotate(f.rotation[1], [0, 1, 0]));
 
-    n_lights.forEach((l,i) => {
+    n_lights.forEach((l, i) =>
+    {
         const M = l.node === null ? V : mult(V, rover_m);
         const p = "u_lights[" + i + "].";
         gl.uniform3fv(gl.getUniformLocation(program, p + "ambient"), l.ambient);
