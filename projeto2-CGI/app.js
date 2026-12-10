@@ -478,28 +478,27 @@ function on_key(key)
     }
 }
 
-/**
- * 
- * @param dy 
- */
 function on_wheel(dy) 
 {
     zoom = Math.max(1, Math.min(60, zoom * (1 + dy / 1000)));
 }
 
-//
+/**
+ * Limits a value to an interval: if v<lo returns lo, if v>hi returns hi, else returns v.
+ */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
- * 
- * @param joint 
- * @param axis 
- * @param plus 
- * @param minus 
- * @param dt 
- * @param lo 
- * @param hi 
- * @param rate 
+ * Responsible for "turning" movements of various components of the rover.
+ * This is applied on the several articulations of the claw and some of the mast.
+ * @param joint the rover node to be turned
+ * @param axis rotation angle axis
+ * @param plus key left movement
+ * @param minus key right movement
+ * @param dt time interval
+ * @param lo lowest value of turn angle
+ * @param hi highest value of turn angle
+ * @param rate turning speed
  */
 function turn(joint, axis, plus, minus, dt, lo, hi, rate)
 {
@@ -512,10 +511,13 @@ function turn(joint, axis, plus, minus, dt, lo, hi, rate)
     }
 }
 
+turn(arm, 1, 'q', 'e', dt, -50, 50);
+
 /**
- * 
- * @param rover 
- * @param dt 
+ * Responsible for dealing with the directional movements.
+ * This includes wheel spinning (frontwards and backwards) and steering (left and right).
+ * @param rover the rover
+ * @param dt the time interval
  */
 function dir_movements(rover, dt)
 {
@@ -544,7 +546,8 @@ function dir_movements(rover, dt)
 }
 
 /**
- * 
+ * Adjusts the grip distance between the jaws of the claw
+ * to accomodate the grabbed rock size, or its default open/close distance.
  * @returns 
  */
 function jaw_target()
@@ -556,10 +559,10 @@ function jaw_target()
 }
 
 /**
- * 
- * @param jaw1 
- * @param jaw2 
- * @param dt 
+ * Responsible for the job movement (closing and opening).
+ * @param jaw1 left jaw
+ * @param jaw2 right jaw
+ * @param dt time interval
  */
 function jaw_movements(jaw1, jaw2, dt)
 {
@@ -572,7 +575,8 @@ function jaw_movements(jaw1, jaw2, dt)
 }
 
 /**
- * 
+ * Called when rover claw is within a certain distance of a rock and user
+ * inputs key 'p'. Grabs said rock.
  */
 function grab()
 {
@@ -596,7 +600,9 @@ function grab()
 }
 
 /**
- * 
+ * Called when rover claw has a rock and user inputs key 'p'.
+ * Makes the rover drop the rock. If the claw is currently inside the bin's limits
+ * the rock will be put inside the bin, any other place makes the rock fall onto the ground.
  */
 function release()
 {
@@ -654,6 +660,9 @@ function update(dt)
     update_claw_light();
 }
 
+/**
+ * Updates the claw light every single frame, so it follows the rover's arm.
+ */
 function update_claw_light()
 {
     const light = lights.find(l => l.name === "claw light");
@@ -686,7 +695,7 @@ const lights = [
     },
     {
         name: "moon", enabled: false, node: null,
-        position: [0, 0, 0, 0], axis: [0, 0, 0],
+        position: [0, 1, 0, 0], axis: [0, 0, 0],
         ambient: [25, 25, 50], diffuse: [0, 0, 0], specular: [0, 0, 0],
         aperture: 0, cutoff: 0
     },
@@ -773,7 +782,7 @@ function setup_help()
 }
 
 /**
- * Sets up the data.gui for the changeable sun angles, rover body materials, enables and
+ * Sets up the data.gui for the changeable sun angles, lights, rover body materials, enables and
  * disables lighting and can switch to day and night time.
  */
 function setup_gui() 
@@ -815,8 +824,10 @@ function setup_gui()
 const rad = d => d * Math.PI / 180;
 
 /**
- * 
- * @param rects 
+ * Updates the labels on top of the different views: the parallel or perspective (if key 9 is on)
+ * for the front, top and left views and the perspective (isometric, dimetric or trimetric) for
+ * the axonometric view, accompanied by theta and gamma angles (dependent on arrow keys).
+ * @param rects the current array of arrays of views
  */
 function update_labels(rects)
 {
@@ -880,9 +891,12 @@ function setup(shaders)
 }
 
 /**
- * 
- * @param primitive 
- * @param mv
+ * Functiom called by draw to draw every primitive in the scene.
+ * Attributes the lighting values of that primitive depending on its material,
+ * its glow (if lighting is on) and plane color and draws it depending on the mode 
+ * (full color, wireframe or a combination of both).
+ * @param primitive the primitive to be drawn
+ * @param mv the view matrix
  */
 function draw_primitive(primitive, mv)
 {
@@ -916,8 +930,11 @@ function draw_primitive(primitive, mv)
 }
 
 /**
- * 
- * @returns 
+ * Builds and returns the viewports array, each one with its index
+ * and respective x, y, height and width values.
+ * If one view is only selected (not four views default style) only the chosen
+ * view is returned.
+ * @returns the array
  */
 function view_rects()
 {
@@ -933,12 +950,12 @@ function view_rects()
 }
 
 /**
- * 
- * @param perspective_on 
- * @param aspect 
- * @param zoom 
- * @param distance 
- * @returns 
+ * Builds the projection matrix of a view.
+ * @param perspective_on true if perspective, false if parallel
+ * @param aspect the view aspect
+ * @param zoom the view zoom
+ * @param distance the view distance
+ * @returns the projection view returned by perspective function
  */
 function make_projection(perspective_on, aspect, zoom, distance)
 {
@@ -953,8 +970,8 @@ function make_projection(perspective_on, aspect, zoom, distance)
 const multMat = (M, v) => M.map(row => row[0] * v[0] + row[1] * v[1] + row[2] * v[2] + row[3] * v[3]);
 
 /**
- * 
- * @param V 
+ * Loads the current active lights into the program.
+ * @param V the view matrix
  */
 function loadLights(V)
 {

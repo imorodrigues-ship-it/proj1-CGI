@@ -79,7 +79,7 @@ export function reparent(n, m)
     n.parent = m;
 }
 
-// The node's own transformation, from its coordinate system to its parent's
+// The node's own transformation, from its coordinate system to its parent's.
 export function transform(n)
 {
     const { scale: s, rotation: r, translation: t } = n.transform;
